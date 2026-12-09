@@ -1,0 +1,82 @@
+{
+  "betaflight_udp_live_64k": {
+    "ticks": 64000,
+    "duration_s": 8.0,
+    "identical": false,
+    "compare": {
+      "identical": false,
+      "ticks": 56003,
+      "mismatched_ticks": 1,
+      "first_mismatch": {
+        "tick": 56002,
+        "stage": "after_hook:0",
+        "hook": "aleph_udp_guard_step",
+        "kind": "channel",
+        "record": "betaflight.motors",
+        "entity": "drone",
+        "row": 0,
+        "byte": 3,
+        "left": 64,
+        "right": 192,
+        "note": null
+      },
+      "left": {
+        "path": "bf_run_a.eldet",
+        "build": "0.22.0+8fd736a",
+        "ticks": 56003,
+        "raw_ticks": 56003,
+        "root": null,
+        "failure": null
+      },
+      "right": {
+        "path": "bf_run_b.eldet",
+        "build": "0.22.0+8fd736a",
+        "ticks": 56003,
+        "raw_ticks": 56003,
+        "root": null,
+        "failure": null
+      }
+    },
+    "root_cause_file": "betaflight/src/platform/SIMULATOR/sitl.c:104,516-562",
+    "root_cause_mechanism": "udpThread (port 9003) unlocks mainLoopLock while udpRCThread (port 9004) mutates RC state asynchronously with no happens-before barrier across FDM and RC.",
+    "offline_replay": {
+      "wall_s": 0.0858,
+      "rt_factor": 93.23,
+      "report": {
+        "trace": "bf_run_a.eldet",
+        "ticks": 64000,
+        "skipped_ticks": 0,
+        "hooks": [
+          "aleph_udp_guard_step"
+        ],
+        "records": 384000,
+        "bytes": 16640000,
+        "first_mismatch": null
+      }
+    }
+  },
+  "waitfree_shm_128b_20x": {
+    "repeats": 20,
+    "ticks_per_repeat": 8000,
+    "total_ticks_verified": 160000,
+    "mismatched_repeats": 0,
+    "unique_roots": 1,
+    "root_hash": "a36025bc490bf73e2b834cb5d9dbdc163c9e82d6a3e89e8667d4389fa7f022a0",
+    "atomic_bundle": "FDM(144B)+RC(40B) published under single Release fence on 128B cache-line boundary",
+    "offline_replay": {
+      "wall_s": 0.0119,
+      "rt_factor": 84.33,
+      "report": {
+        "trace": "shm_00.eldet",
+        "ticks": 8000,
+        "skipped_ticks": 0,
+        "hooks": [
+          "aleph_shm_lockstep_step"
+        ],
+        "records": 48000,
+        "bytes": 2080000,
+        "first_mismatch": null
+      }
+    }
+  }
+}

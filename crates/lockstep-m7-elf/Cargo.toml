@@ -1,0 +1,19 @@
+[workspace]
+
+[package]
+name = "lockstep-m7-elf"
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+lockstep-core = { path = "../lockstep-core" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"

@@ -1,0 +1,8 @@
+[package]
+name = "lockstep-fc-worker"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+lockstep-core = { path = "../lockstep-core" }
+libc = "0.2"

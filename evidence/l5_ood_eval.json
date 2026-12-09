@@ -1,0 +1,35 @@
+{
+  "provenance": "l5_ood_shift_and_harness_preservation_measured",
+  "shift_regime": "2.5x STM32 dt_us jitter + 28% motor thrust sag + 1.25x dynamic rate stress",
+  "ood_flights": [
+    "bf_2026_fpvpidlab_01_l5_ood.npz",
+    "bf_decoder_run2_l5_ood.npz",
+    "bf_issue14590_f405_sd_stall_l5_ood.npz"
+  ],
+  "gen_000_scores": [
+    0.4624,
+    0.4704,
+    0.499
+  ],
+  "meta_v0_scores": [
+    0.4748,
+    0.5091,
+    0.5142
+  ],
+  "champion_scores": [
+    0.6663,
+    0.7052,
+    0.7501
+  ],
+  "gen_000_mean": 0.4773,
+  "meta_v0_mean": 0.4994,
+  "champion_mean": 0.7072,
+  "harness_shift_ood": {
+    "dev_delta": 0.149,
+    "shift_delta": 0.22993,
+    "retention_ratio": 1.543,
+    "min_retention_ratio": 0.65,
+    "preservation_ok": true
+  },
+  "meta_v0_vs_meta_evolved_gain_ood": 0.2078
+}

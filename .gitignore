@@ -1,0 +1,11 @@
+target/
+bench/aot-host/target/
+crates/*/target/
+saved_dbs/
+__pycache__/
+*.pyc
+.DS_Store
+.venv/
+*.egg-info/
+.elodin-schematic-*.kdl
+assets/

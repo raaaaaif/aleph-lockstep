@@ -1,0 +1,214 @@
+{
+  "provenance": "elodin_foundry_live_precommit_parquet_verified",
+  "foundry_source": "ElodinFoundry (frozen sibling repo, read-only import)",
+  "ontology_sim_summary": {
+    "entities": [
+      {
+        "name": "drone",
+        "has_body": true,
+        "archetypes": [
+          "el.Body",
+          "Drone"
+        ]
+      }
+    ],
+    "systems_count": 6,
+    "physical_scale": "unknown",
+    "inferred_regimes": [
+      "closed_loop_gnc",
+      "rigid_body_spin"
+    ],
+    "structural_audits": {
+      "sensor_isolation": {
+        "detected": false,
+        "strict_estimate_only": false,
+        "truth_leak_systems": []
+      },
+      "unspawned_custom_components": [],
+      "edge_fold_ordering_hazard": false,
+      "dynamic_inertia_writer": false
+    },
+    "recommended_checks": [
+      {
+        "check_type": "finiteness",
+        "params": {
+          "min_rows": 2
+        }
+      },
+      {
+        "check_type": "quat_norm_tol",
+        "params": {
+          "entity": "drone",
+          "tol": 1e-06
+        }
+      }
+    ],
+    "summary": "sim.py: 1 entity(s) [drone] at unknown scale, 6 ECS system(s), regimes=[closed_loop_gnc, rigid_body_spin]."
+  },
+  "ontology_main_summary": {
+    "entities": [
+      {
+        "name": "drone",
+        "has_body": true,
+        "archetypes": [
+          "el.Body",
+          "Drone",
+          "IMU",
+          "RaceTelemetry"
+        ]
+      }
+    ],
+    "systems_count": 0,
+    "physical_scale": "unknown",
+    "inferred_regimes": [
+      "rigid_body_spin"
+    ],
+    "structural_audits": {
+      "sensor_isolation": {
+        "detected": false,
+        "strict_estimate_only": false,
+        "truth_leak_systems": []
+      },
+      "unspawned_custom_components": [],
+      "edge_fold_ordering_hazard": false,
+      "dynamic_inertia_writer": false
+    },
+    "recommended_checks": [
+      {
+        "check_type": "finiteness",
+        "params": {
+          "min_rows": 2
+        }
+      },
+      {
+        "check_type": "quat_norm_tol",
+        "params": {
+          "entity": "drone",
+          "tol": 1e-06
+        }
+      },
+      {
+        "check_type": "angular_momentum_drift_max",
+        "params": {
+          "entity": "drone",
+          "max_rel_drift_pct": 0.1
+        }
+      }
+    ],
+    "summary": "main.py: 1 entity(s) [drone] at unknown scale, 0 ECS system(s), regimes=[rigid_body_spin]."
+  },
+  "foundry_verify_run_report": {
+    "passed": true,
+    "total_checks": 5,
+    "passed_checks": 5,
+    "failed_checks": 0,
+    "checks": [
+      {
+        "name": "auto_finiteness",
+        "check_type": "finiteness",
+        "passed": true,
+        "measured": {
+          "total_components": 27,
+          "effective_rows": 80001,
+          "bad_components": []
+        },
+        "expected": {
+          "nan_count": 0,
+          "inf_count": 0,
+          "min_rows": 2
+        },
+        "detail": "All 27 exported component(s) finite with 80001 rows (>= 2)."
+      },
+      {
+        "name": "min_ticks_80k",
+        "check_type": "min_ticks",
+        "passed": true,
+        "measured": 80001,
+        "expected": ">= 79000",
+        "detail": "globals.tick (last=80000, rows=80001) = 80001 (required >= 79000)."
+      },
+      {
+        "name": "quat_unit_norm",
+        "check_type": "quat_norm_tol",
+        "passed": true,
+        "measured": 3.3306690738754696e-16,
+        "expected": "<= 0.0001",
+        "detail": "drone max |norm(q) - 1| = 3.331e-16 (tol=1.000e-04)."
+      },
+      {
+        "name": "altitude_in_corridor",
+        "check_type": "range_bound",
+        "passed": true,
+        "measured": {
+          "min": 0.0,
+          "max": 2.611147348935581
+        },
+        "expected": {
+          "min": -0.05,
+          "max": 50.0
+        },
+        "detail": "drone.world_pos:drone.world_pos_z range [0, 2.61115] within bounds [-0.05, 50.0]."
+      },
+      {
+        "name": "core_components_present",
+        "check_type": "component_exists",
+        "passed": true,
+        "measured": {
+          "present": [
+            "drone.world_pos",
+            "drone.world_vel",
+            "drone.gyro",
+            "drone.motor_command"
+          ],
+          "missing": []
+        },
+        "expected": [
+          "drone.world_pos",
+          "drone.world_vel",
+          "drone.gyro",
+          "drone.motor_command"
+        ],
+        "detail": "All required components present: ['drone.world_pos', 'drone.world_vel', 'drone.gyro', 'drone.motor_command']."
+      }
+    ],
+    "db_path": "precommit_db",
+    "evidence_hash": "3628e326b141067104c0cea88778ce6766b07b5f8146bfef40c39d72c2f74fde",
+    "assumptions": [
+      "8 kHz pre_commit native wait-free 128B SHM lockstep with inline l4v6_001"
+    ]
+  },
+  "sim_receipt": {
+    "cycles": 79500,
+    "commits": "write_behind",
+    "rows_pulled": 0
+  },
+  "parquet_verification": {
+    "tables_exported": 27,
+    "rows_by_table_sample": {
+      "drone.accel.parquet": 40001,
+      "drone.accel_bias.parquet": 1,
+      "drone.baro.parquet": 4706,
+      "drone.body_drag.parquet": 41147,
+      "drone.body_thrust.parquet": 34525,
+      "drone.body_vel.parquet": 41147,
+      "drone.force.parquet": 41149,
+      "drone.guidance_mode.parquet": 1,
+      "drone.gyro.parquet": 80001,
+      "drone.gyro_bias.parquet": 80001
+    },
+    "sha256_digests_sample": {
+      "drone.accel.parquet": "e556ff81c208b86c50394d58edaffa8a5dde9ab76cb4d22f1c91a86412e88efe",
+      "drone.accel_bias.parquet": "d2deb2543ccff67849d208379d6a647a8e129fdcc1a0e9ab1fa095bf3f367254",
+      "drone.baro.parquet": "141f0811903d8cdd9344aaf72bb951bdd936b88806aca6d54ba5bfa7360408e3",
+      "drone.body_drag.parquet": "f1663ce1f9924e61ba9bebddbe1b84b3b061fb17c77e0f5c9094fccc9c933321",
+      "drone.body_thrust.parquet": "e64d120a7a0046294362d5bea45bb117bb3e39b781b68a03f527159e372f918e",
+      "drone.body_vel.parquet": "e6cf4687468a275822323beaf3965bdf9be526f265fd8d959ae979b51f16d219",
+      "drone.force.parquet": "5f110cd036ed1a641a476d52197b433fbd3623256704617e1afb53bf52ec61b8",
+      "drone.guidance_mode.parquet": "7d48cb22a5c7d493cec0be0b512e6599e1f7cdf54e82faf74ea2c1b4f26e2cde"
+    },
+    "all_finite": true,
+    "max_altitude_m": 2.6111,
+    "max_motor_cmd": 1796860149597093.0,
+    "invariants_passed": true
+  }
+}

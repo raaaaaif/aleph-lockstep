@@ -1,0 +1,7 @@
+[package]
+name = "lockstep-core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+libm = "0.2"

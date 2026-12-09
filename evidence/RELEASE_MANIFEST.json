@@ -1,0 +1,103 @@
+{
+  "project": "aleph-lockstep",
+  "generated_utc": "2026-12-09T23:53:44Z",
+  "release_visibility": "local_only_unpushed",
+  "ring0_tcb_sha256": "04031b4618aec621af0d09eaa39c377122098ef79db2282b9a17d30d2ccc64af",
+  "cross_silicon_digests": {
+    "twin_meta_v2_fnv1a": "0x1d04fb8c2c1ea9f2",
+    "l4v6_001_fnv1a": "0x356b22ea45b7fda8",
+    "waitfree_shm_20x_blake3_root": "a36025bc490bf73e2b834cb5d9dbdc163c9e82d6a3e89e8667d4389fa7f022a0"
+  },
+  "gates_passed": 9,
+  "gates_total": 9,
+  "artifacts": {
+    "README.md": {
+      "bytes": 14139,
+      "sha256": "060e9aa4017032e62b6fe5a0fd1a9f2fe7940d226e8302c04237f55804581d81"
+    },
+    "DESIGN.md": {
+      "bytes": 9791,
+      "sha256": "6987875390a1f95ba52d89bd000d5755669ae8dd64cb776b8d3f76413b591c63"
+    },
+    "PR_DESCRIPTION.md": {
+      "bytes": 4848,
+      "sha256": "95ad33d8c26a69114de8c9e0211397eb234114fcd2b5c79bb1510e3abcb30c5c"
+    },
+    "evidence/pr_betaflight_8khz_matrix.json": {
+      "bytes": 17534,
+      "sha256": "df2ac155a028fa9b0243f5809b4de7dc4e29af754f619d420b65b3deb425c7b2"
+    },
+    "evidence/roofline_8khz.json": {
+      "bytes": 62659,
+      "sha256": "ffd940235fc2d40d7561564cf8028798c83d689f9cffbb6ae3f95e2655ce48f6"
+    },
+    "evidence/witness_race_vs_shm.json": {
+      "bytes": 2223,
+      "sha256": "54a5ea41f1f1b0468922484af62a0f6e840c1a9ed3037bdd9751610b45f7b2d7"
+    },
+    "evidence/hitl_protocol_audit.json": {
+      "bytes": 2143,
+      "sha256": "f1f9d720ba76d05f321a5d2f588d8f8a0166b35495f4400167c7f8dc675034ba"
+    },
+    "evidence/foundry_precommit_audit.json": {
+      "bytes": 6249,
+      "sha256": "6dde1cf1979296f71f37745fc3bf9ddc5781ac9fab2a5f0601547375f7c82056"
+    },
+    "evidence/reality_gap_baseline.json": {
+      "bytes": 25471,
+      "sha256": "71e5d193c1622099f719614a7bfefeef3e949dba84bcb024d93a99b83f8782ab"
+    },
+    "evidence/dual_axis_rsi_campaign.json": {
+      "bytes": 30673,
+      "sha256": "30cb8fc7071972a7767ca692842c77af8cc22d47732745b50f6d83c9c6ba4672"
+    },
+    "evidence/sealed_reality_eval.json": {
+      "bytes": 18346,
+      "sha256": "1a61bc6da06bb759ebe04084c4b2e399f87cb6c8ba525b7cb2351638fb3d3d75"
+    },
+    "evidence/l5_ood_eval.json": {
+      "bytes": 791,
+      "sha256": "2d6b166946a409c674559660badcb86c7de71eacb051acc93a63748db088be8a"
+    },
+    "docs/media/bench_8khz_roofline.png": {
+      "bytes": 384255,
+      "sha256": "e86c4868e56964bd16fa1b3d773b25418543df83260f7ee8ab107a5b7889e9a0"
+    },
+    "docs/media/bench_witness_and_reality.png": {
+      "bytes": 463826,
+      "sha256": "cfe49e2d5a141ed8e6c0aa3ebb088a057b27576175393e5fb5b897a70212d4ef"
+    },
+    "docs/media/bench_dual_rsi_silicon.png": {
+      "bytes": 351927,
+      "sha256": "26d9eba73d1dbb534532848f28e54d9fcad908f4cf71539e50f7df4de0a64e1d"
+    },
+    "docs/media/elodin_native_3d_overlay.png": {
+      "bytes": 807856,
+      "sha256": "b46bde8673555fc0a61598949d0462fdf91817cfd6b6b4b479cd818a32e5db14"
+    },
+    "observatory/dashboard/index.html": {
+      "bytes": 7482,
+      "sha256": "69c02fa6c6e0bce155b502f811e4fab380ffe166e7a524ada4d8fb5f3f3fef3d"
+    },
+    "observatory/dashboard/style.css": {
+      "bytes": 6311,
+      "sha256": "fa7e747712261c7236f4dc14f1ea120734763a16d1acba52be4021f0c3f5ec95"
+    },
+    "observatory/dashboard/app.js": {
+      "bytes": 25810,
+      "sha256": "4861497afc6dfe400a57b13800c23fec548f32e22d01707249f8b41b490e31e2"
+    },
+    "observatory/dashboard/data.json": {
+      "bytes": 159510,
+      "sha256": "431977937d852d0b735c8af14bc03b5317eb82dec10b0e4f55c0a3b7f1d2f9ba"
+    },
+    "observatory/dashboard/lockstep_wasm.wasm": {
+      "bytes": 21336,
+      "sha256": "51175ed9dfa72e65a329ca5d894e3c98e9347cdea4a9f9838dbcbaee83bb39f6"
+    },
+    "crates/lockstep-m7-elf/target/thumbv7em-none-eabihf/release/lockstep_m7.elf": {
+      "bytes": 196032,
+      "sha256": "2a165a803d949c39dbb4a13e8a2d56bbb64280f88bd49ea4ddf3abefa04cb914"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+[workspace]
+
+[package]
+name = "lockstep-aot-host"
+version = "1.0.0"
+edition = "2024"
+
+[dependencies]
+lockstep-core = { path = "../../crates/lockstep-core" }
+libc = "0.2"

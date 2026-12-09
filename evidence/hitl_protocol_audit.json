@@ -1,0 +1,50 @@
+{
+  "msp_pty_hitl": {
+    "provenance": "pty_msp_protocol_verified",
+    "transport": "POSIX openpty cfmakeraw serial loopback (MSP v1 XOR + MSP v2 CRC8-DVB-S2)",
+    "cycles_completed": 1000,
+    "msp_v1_frames_ok": 2000,
+    "msp_v2_frames_ok": 2001,
+    "crc_errors": 0,
+    "framing_errors": 0,
+    "wire_bytes_total": 116024,
+    "rtt_mean_us": 32.26,
+    "rtt_p50_us": 27.5,
+    "rtt_p95_us": 64.21,
+    "rtt_p99_us": 125.04,
+    "rtt_max_us": 183.67
+  },
+  "elodin_db_impeller2_audit": {
+    "provenance": "live_elodin_db_v0_22_0_impeller2_measured",
+    "elodin_db_addr": "127.0.0.1:52224",
+    "upstream_ref_commit": "8acd386 (2026-12-08: RealTimeStage::next -> next_latest)",
+    "upstream_analysis": "Even after commit 8acd386 fixes server-side RealTimeStage wakeups via next_latest, a stalled TCP subscriber still accumulates stale Impeller2 frames inside its kernel SO_RCVBUF FIFO; client-side nonblocking drain-latest + hardware capture_us propagation remains necessary to collapse post-stall AoI.",
+    "stream_hz": 1000.0,
+    "injected_stall_ms": 500,
+    "stock_fifo": {
+      "mode": "stock_fifo",
+      "samples_processed": 2070,
+      "stale_samples_skipped": 0,
+      "pre_stall_p95_aoi_ms": 0.191,
+      "post_stall_peak_aoi_ms": 503.953,
+      "post_stall_p95_aoi_ms": 467.551,
+      "stale_backlog_frames_over_10ms": 1151
+    },
+    "drain_latest": {
+      "mode": "drain_latest",
+      "samples_processed": 1554,
+      "stale_samples_skipped": 516,
+      "pre_stall_p95_aoi_ms": 0.209,
+      "post_stall_peak_aoi_ms": 1.048,
+      "post_stall_p95_aoi_ms": 0.184,
+      "stale_backlog_frames_over_10ms": 0
+    },
+    "peak_aoi_reduction_x": 480.9
+  },
+  "hardware_deployment_readiness": {
+    "status": "aleph_hitl_ready",
+    "serial_bridge": "MSP v1 ($M</$M>, XOR) + MSP v2 ($X</$X>, CRC8-DVB-S2 0xD5) over /dev/ttyTHS* or USB-CDC",
+    "impeller_client": "Zero-dependency Rust Impeller2 v0.22.0 TCP client with nonblocking SO_RCVBUF drain-to-latest",
+    "note": "Protocol verified end-to-end on real POSIX PTY and live stock elodin-db v0.22.0; physical STM32H747 + Orin NX bench run awaits hardware access."
+  }
+}

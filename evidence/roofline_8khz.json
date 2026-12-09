@@ -1,0 +1,2110 @@
+{
+  "host": {
+    "platform": "macOS-27.2-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "cache_line_bytes": 128,
+    "shm_slot_bytes": 512,
+    "sim_rate_hz": 8000.0,
+    "tick_budget_us": 125.0
+  },
+  "pr_upstream_matrix": {
+    "host": {
+      "os": "Darwin",
+      "arch": "arm64",
+      "cpu_count": 18
+    },
+    "sim_time_s": 10.0,
+    "warmup_ticks": 2000,
+    "runs": [
+      {
+        "scenario": "idle_realtime",
+        "tag": "post-step_rt_load0",
+        "bridge": "post-step",
+        "realtime": true,
+        "load_workers": 0,
+        "returncode": 0,
+        "metrics": {
+          "cycles": 78000,
+          "wall_s": 9.755999417,
+          "effective_hz": 7995.080428570304,
+          "realtime_x": 0.999385053571288,
+          "behind_cycles": 0,
+          "late_pct": 0.0,
+          "drift_resets": 0,
+          "commits": "synchronous",
+          "rows_pulled": 78002,
+          "bytes_pulled": 2496024,
+          "copy_db_to_world_mean_us": 0.2459176923076923,
+          "copy_db_to_world_p50_us": 0.166,
+          "copy_db_to_world_p95_us": 0.584,
+          "copy_db_to_world_p99_us": 1.708,
+          "copy_db_to_world_max_us": 73.458,
+          "world_run_mean_us": 1.9465445256410254,
+          "world_run_p50_us": 1.5,
+          "world_run_p95_us": 3.625,
+          "world_run_p99_us": 10.417,
+          "world_run_max_us": 91.834,
+          "pre_commit_mean_us": 0.0,
+          "pre_commit_p50_us": 0.0,
+          "pre_commit_p95_us": 0.0,
+          "pre_commit_p99_us": 0.0,
+          "pre_commit_max_us": 0.0,
+          "commit_mean_us": 2.0455806410256407,
+          "commit_p50_us": 0.834,
+          "commit_p95_us": 7.75,
+          "commit_p99_us": 19.5,
+          "commit_max_us": 128.958,
+          "post_step_mean_us": 72.86359761538462,
+          "post_step_p50_us": 54.416,
+          "post_step_p95_us": 158.083,
+          "post_step_p99_us": 216.708,
+          "post_step_max_us": 783.166,
+          "callback_mean_us": 72.90044506410256,
+          "callback_p50_us": 54.417,
+          "callback_p95_us": 158.125,
+          "callback_p99_us": 216.75,
+          "callback_max_us": 783.249,
+          "total_cycle_mean_us": 124.89601621794873,
+          "total_cycle_p50_us": 124.666,
+          "total_cycle_p95_us": 170.917,
+          "total_cycle_p99_us": 230.625,
+          "total_cycle_max_us": 800.042
+        },
+        "witness": null
+      },
+      {
+        "scenario": "idle_realtime",
+        "tag": "pre-commit-python_rt_load0",
+        "bridge": "pre-commit-python",
+        "realtime": true,
+        "load_workers": 0,
+        "returncode": 0,
+        "metrics": {
+          "cycles": 78000,
+          "wall_s": 9.756313375,
+          "effective_hz": 7994.823147016841,
+          "realtime_x": 0.9993528933771052,
+          "behind_cycles": 0,
+          "late_pct": 0.0,
+          "drift_resets": 0,
+          "commits": "write_behind",
+          "rows_pulled": 0,
+          "bytes_pulled": 0,
+          "copy_db_to_world_mean_us": 0.09377961538461538,
+          "copy_db_to_world_p50_us": 0.042,
+          "copy_db_to_world_p95_us": 0.209,
+          "copy_db_to_world_p99_us": 0.542,
+          "copy_db_to_world_max_us": 56.333,
+          "world_run_mean_us": 1.861044358974359,
+          "world_run_p50_us": 1.459,
+          "world_run_p95_us": 3.084,
+          "world_run_p99_us": 9.25,
+          "world_run_max_us": 80.625,
+          "pre_commit_mean_us": 67.92928602564102,
+          "pre_commit_p50_us": 51.334,
+          "pre_commit_p95_us": 141.375,
+          "pre_commit_p99_us": 192.958,
+          "pre_commit_max_us": 627.666,
+          "commit_mean_us": 1.865463358974359,
+          "commit_p50_us": 1.083,
+          "commit_p95_us": 4.084,
+          "commit_p99_us": 10.5,
+          "commit_max_us": 76.208,
+          "post_step_mean_us": 0.020578897435897435,
+          "post_step_p50_us": 0.0,
+          "post_step_p95_us": 0.042,
+          "post_step_p99_us": 0.042,
+          "post_step_max_us": 18.792,
+          "callback_mean_us": 67.99130835897436,
+          "callback_p50_us": 51.376,
+          "callback_p95_us": 141.458,
+          "callback_p99_us": 193.208,
+          "callback_max_us": 627.832,
+          "total_cycle_mean_us": 124.87647865384615,
+          "total_cycle_p50_us": 124.667,
+          "total_cycle_p95_us": 154.083,
+          "total_cycle_p99_us": 206.375,
+          "total_cycle_max_us": 636.208
+        },
+        "witness": null
+      },
+      {
+        "scenario": "idle_realtime",
+        "tag": "pre-commit-native_rt_load0",
+        "bridge": "pre-commit-native",
+        "realtime": true,
+        "load_workers": 0,
+        "returncode": 0,
+        "metrics": {
+          "cycles": 78000,
+          "wall_s": 9.768441917,
+          "effective_hz": 7984.896738164226,
+          "realtime_x": 0.9981120922705282,
+          "behind_cycles": 4,
+          "late_pct": 0.005128205128205128,
+          "drift_resets": 4,
+          "commits": "write_behind",
+          "rows_pulled": 0,
+          "bytes_pulled": 0,
+          "copy_db_to_world_mean_us": 0.12595452564102563,
+          "copy_db_to_world_p50_us": 0.083,
+          "copy_db_to_world_p95_us": 0.333,
+          "copy_db_to_world_p99_us": 0.666,
+          "copy_db_to_world_max_us": 66.917,
+          "world_run_mean_us": 2.1103795128205127,
+          "world_run_p50_us": 1.583,
+          "world_run_p95_us": 4.167,
+          "world_run_p99_us": 10.833,
+          "world_run_max_us": 344.125,
+          "pre_commit_mean_us": 42.33430346153846,
+          "pre_commit_p50_us": 30.333,
+          "pre_commit_p95_us": 91.25,
+          "pre_commit_p99_us": 128.75,
+          "pre_commit_max_us": 2309.166,
+          "commit_mean_us": 2.2514343974358977,
+          "commit_p50_us": 1.334,
+          "commit_p95_us": 5.833,
+          "commit_p99_us": 14.5,
+          "commit_max_us": 289.166,
+          "post_step_mean_us": 0.020810128205128203,
+          "post_step_p50_us": 0.0,
+          "post_step_p95_us": 0.042,
+          "post_step_p99_us": 0.042,
+          "post_step_max_us": 15.125,
+          "callback_mean_us": 42.399004371794874,
+          "callback_p50_us": 30.375,
+          "callback_p95_us": 91.334,
+          "callback_p99_us": 128.876,
+          "callback_max_us": 2309.291,
+          "total_cycle_mean_us": 124.98957367948718,
+          "total_cycle_p50_us": 124.833,
+          "total_cycle_p95_us": 146.125,
+          "total_cycle_p99_us": 191.166,
+          "total_cycle_max_us": 2336.167
+        },
+        "witness": null
+      },
+      {
+        "scenario": "loaded_realtime",
+        "tag": "post-step_rt_load4",
+        "bridge": "post-step",
+        "realtime": true,
+        "load_workers": 4,
+        "returncode": 0,
+        "metrics": {
+          "cycles": 78000,
+          "wall_s": 9.812396791,
+          "effective_hz": 7949.12819582899,
+          "realtime_x": 0.9936410244786238,
+          "behind_cycles": 143,
+          "late_pct": 0.18333333333333332,
+          "drift_resets": 24,
+          "commits": "synchronous",
+          "rows_pulled": 78002,
+          "bytes_pulled": 2496024,
+          "copy_db_to_world_mean_us": 0.38231101282051283,
+          "copy_db_to_world_p50_us": 0.292,
+          "copy_db_to_world_p95_us": 0.709,
+          "copy_db_to_world_p99_us": 1.166,
+          "copy_db_to_world_max_us": 137.041,
+          "world_run_mean_us": 2.4475937564102566,
+          "world_run_p50_us": 2.042,
+          "world_run_p95_us": 3.917,
+          "world_run_p99_us": 10.208,
+          "world_run_max_us": 126.875,
+          "pre_commit_mean_us": 0.0,
+          "pre_commit_p50_us": 0.0,
+          "pre_commit_p95_us": 0.0,
+          "pre_commit_p99_us": 0.0,
+          "pre_commit_max_us": 0.0,
+          "commit_mean_us": 4.568866756410256,
+          "commit_p50_us": 3.416,
+          "commit_p95_us": 10.542,
+          "commit_p99_us": 22.834,
+          "commit_max_us": 231.875,
+          "post_step_mean_us": 106.22673197435897,
+          "post_step_p50_us": 99.75,
+          "post_step_p95_us": 163.5,
+          "post_step_p99_us": 219.666,
+          "post_step_max_us": 2162.042,
+          "callback_mean_us": 106.26587724358974,
+          "callback_p50_us": 99.792,
+          "callback_p95_us": 163.542,
+          "callback_p99_us": 219.708,
+          "callback_max_us": 2162.084,
+          "total_cycle_mean_us": 125.60833967948719,
+          "total_cycle_p50_us": 122.667,
+          "total_cycle_p95_us": 182.583,
+          "total_cycle_p99_us": 236.417,
+          "total_cycle_max_us": 2170.042
+        },
+        "witness": null
+      },
+      {
+        "scenario": "loaded_realtime",
+        "tag": "pre-commit-python_rt_load4",
+        "bridge": "pre-commit-python",
+        "realtime": true,
+        "load_workers": 4,
+        "returncode": 0,
+        "metrics": {
+          "cycles": 78000,
+          "wall_s": 9.757114125,
+          "effective_hz": 7994.1670252832055,
+          "realtime_x": 0.9992708781604008,
+          "behind_cycles": 0,
+          "late_pct": 0.0,
+          "drift_resets": 0,
+          "commits": "write_behind",
+          "rows_pulled": 0,
+          "bytes_pulled": 0,
+          "copy_db_to_world_mean_us": 0.16687773076923076,
+          "copy_db_to_world_p50_us": 0.125,
+          "copy_db_to_world_p95_us": 0.333,
+          "copy_db_to_world_p99_us": 0.375,
+          "copy_db_to_world_max_us": 43.75,
+          "world_run_mean_us": 2.344175076923077,
+          "world_run_p50_us": 2.042,
+          "world_run_p95_us": 3.333,
+          "world_run_p99_us": 9.375,
+          "world_run_max_us": 116.542,
+          "pre_commit_mean_us": 99.38019492307693,
+          "pre_commit_p50_us": 92.875,
+          "pre_commit_p95_us": 151.333,
+          "pre_commit_p99_us": 193.875,
+          "pre_commit_max_us": 853.584,
+          "commit_mean_us": 3.2615952051282053,
+          "commit_p50_us": 2.959,
+          "commit_p95_us": 5.0,
+          "commit_p99_us": 11.458,
+          "commit_max_us": 195.417,
+          "post_step_mean_us": 0.017381846153846154,
+          "post_step_p50_us": 0.0,
+          "post_step_p95_us": 0.042,
+          "post_step_p99_us": 0.042,
+          "post_step_max_us": 17.875,
+          "callback_mean_us": 99.44570246153846,
+          "callback_p50_us": 92.958,
+          "callback_p95_us": 151.417,
+          "callback_p99_us": 193.918,
+          "callback_max_us": 853.709,
+          "total_cycle_mean_us": 124.81701671794872,
+          "total_cycle_p50_us": 123.875,
+          "total_cycle_p95_us": 169.667,
+          "total_cycle_p99_us": 206.875,
+          "total_cycle_max_us": 863.375
+        },
+        "witness": null
+      },
+      {
+        "scenario": "loaded_realtime",
+        "tag": "pre-commit-native_rt_load4",
+        "bridge": "pre-commit-native",
+        "realtime": true,
+        "load_workers": 4,
+        "returncode": 0,
+        "metrics": {
+          "cycles": 78000,
+          "wall_s": 9.762999,
+          "effective_hz": 7989.348354947081,
+          "realtime_x": 0.9986685443683851,
+          "behind_cycles": 2,
+          "late_pct": 0.002564102564102564,
+          "drift_resets": 2,
+          "commits": "write_behind",
+          "rows_pulled": 0,
+          "bytes_pulled": 0,
+          "copy_db_to_world_mean_us": 0.19774734615384618,
+          "copy_db_to_world_p50_us": 0.167,
+          "copy_db_to_world_p95_us": 0.333,
+          "copy_db_to_world_p99_us": 0.417,
+          "copy_db_to_world_max_us": 41.375,
+          "world_run_mean_us": 2.47639091025641,
+          "world_run_p50_us": 2.167,
+          "world_run_p95_us": 3.334,
+          "world_run_p99_us": 10.041,
+          "world_run_max_us": 237.709,
+          "pre_commit_mean_us": 62.44795737179487,
+          "pre_commit_p50_us": 56.042,
+          "pre_commit_p95_us": 108.208,
+          "pre_commit_p99_us": 140.959,
+          "pre_commit_max_us": 1040.917,
+          "commit_mean_us": 3.648969858974359,
+          "commit_p50_us": 3.25,
+          "commit_p95_us": 5.958,
+          "commit_p99_us": 14.959,
+          "commit_max_us": 443.708,
+          "post_step_mean_us": 0.017218794871794875,
+          "post_step_p50_us": 0.0,
+          "post_step_p95_us": 0.042,
+          "post_step_p99_us": 0.042,
+          "post_step_max_us": 11.042,
+          "callback_mean_us": 62.51183284615385,
+          "callback_p50_us": 56.125,
+          "callback_p95_us": 108.251,
+          "callback_p99_us": 141.083,
+          "callback_max_us": 1041.25,
+          "total_cycle_mean_us": 124.85086843589744,
+          "total_cycle_p50_us": 123.75,
+          "total_cycle_p95_us": 183.084,
+          "total_cycle_p99_us": 206.0,
+          "total_cycle_max_us": 1049.625
+        },
+        "witness": null
+      },
+      {
+        "scenario": "unpaced_afap",
+        "tag": "post-step_afap_load0",
+        "bridge": "post-step",
+        "realtime": false,
+        "load_workers": 0,
+        "returncode": 0,
+        "metrics": {
+          "cycles": 78000,
+          "wall_s": 5.199792917,
+          "effective_hz": 15000.597378597491,
+          "realtime_x": 1.8750746723246863,
+          "behind_cycles": 0,
+          "late_pct": 0.0,
+          "drift_resets": 0,
+          "commits": "synchronous",
+          "rows_pulled": 78002,
+          "bytes_pulled": 2496024,
+          "copy_db_to_world_mean_us": 0.17785966666666667,
+          "copy_db_to_world_p50_us": 0.125,
+          "copy_db_to_world_p95_us": 0.416,
+          "copy_db_to_world_p99_us": 0.75,
+          "copy_db_to_world_max_us": 56.291,
+          "world_run_mean_us": 1.6303834871794873,
+          "world_run_p50_us": 1.416,
+          "world_run_p95_us": 2.375,
+          "world_run_p99_us": 6.375,
+          "world_run_max_us": 103.084,
+          "pre_commit_mean_us": 0.0,
+          "pre_commit_p50_us": 0.0,
+          "pre_commit_p95_us": 0.0,
+          "pre_commit_p99_us": 0.0,
+          "pre_commit_max_us": 0.0,
+          "commit_mean_us": 1.5704352051282051,
+          "commit_p50_us": 0.709,
+          "commit_p95_us": 5.833,
+          "commit_p99_us": 14.583,
+          "commit_max_us": 177.0,
+          "post_step_mean_us": 62.79954591025641,
+          "post_step_p50_us": 49.917,
+          "post_step_p95_us": 124.084,
+          "post_step_p99_us": 167.042,
+          "post_step_max_us": 1698.375,
+          "callback_mean_us": 62.832033461538465,
+          "callback_p50_us": 49.958,
+          "callback_p95_us": 124.126,
+          "callback_p99_us": 167.084,
+          "callback_max_us": 1698.459,
+          "total_cycle_mean_us": 66.5281485897436,
+          "total_cycle_p50_us": 52.458,
+          "total_cycle_p95_us": 132.625,
+          "total_cycle_p99_us": 177.792,
+          "total_cycle_max_us": 1702.75
+        },
+        "witness": null
+      },
+      {
+        "scenario": "unpaced_afap",
+        "tag": "pre-commit-python_afap_load0",
+        "bridge": "pre-commit-python",
+        "realtime": false,
+        "load_workers": 0,
+        "returncode": 0,
+        "metrics": {
+          "cycles": 78000,
+          "wall_s": 9.569682875,
+          "effective_hz": 8150.740313847652,
+          "realtime_x": 1.0188425392309566,
+          "behind_cycles": 0,
+          "late_pct": 0.0,
+          "drift_resets": 0,
+          "commits": "write_behind",
+          "rows_pulled": 0,
+          "bytes_pulled": 0,
+          "copy_db_to_world_mean_us": 0.10814307692307693,
+          "copy_db_to_world_p50_us": 0.083,
+          "copy_db_to_world_p95_us": 0.292,
+          "copy_db_to_world_p99_us": 0.583,
+          "copy_db_to_world_max_us": 80.916,
+          "world_run_mean_us": 2.161282935897436,
+          "world_run_p50_us": 1.584,
+          "world_run_p95_us": 5.125,
+          "world_run_p99_us": 8.917,
+          "world_run_max_us": 333.792,
+          "pre_commit_mean_us": 116.61863596153846,
+          "pre_commit_p50_us": 70.334,
+          "pre_commit_p95_us": 184.5,
+          "pre_commit_p99_us": 496.25,
+          "pre_commit_max_us": 103114.667,
+          "commit_mean_us": 3.090507371794872,
+          "commit_p50_us": 2.334,
+          "commit_p95_us": 5.792,
+          "commit_p99_us": 12.416,
+          "commit_max_us": 5341.333,
+          "post_step_mean_us": 0.015777025641025642,
+          "post_step_p50_us": 0.0,
+          "post_step_p95_us": 0.042,
+          "post_step_p99_us": 0.042,
+          "post_step_max_us": 20.333,
+          "callback_mean_us": 116.68578211538461,
+          "callback_p50_us": 70.375,
+          "callback_p95_us": 184.625,
+          "callback_p99_us": 496.625,
+          "callback_max_us": 103115.167,
+          "total_cycle_mean_us": 122.5111385,
+          "total_cycle_p50_us": 74.625,
+          "total_cycle_p95_us": 195.25,
+          "total_cycle_p99_us": 521.458,
+          "total_cycle_max_us": 103136.333
+        },
+        "witness": null
+      },
+      {
+        "scenario": "unpaced_afap",
+        "tag": "pre-commit-native_afap_load0",
+        "bridge": "pre-commit-native",
+        "realtime": false,
+        "load_workers": 0,
+        "returncode": 0,
+        "metrics": {
+          "cycles": 78000,
+          "wall_s": 4.050561125,
+          "effective_hz": 19256.591270425528,
+          "realtime_x": 2.407073908803191,
+          "behind_cycles": 0,
+          "late_pct": 0.0,
+          "drift_resets": 0,
+          "commits": "write_behind",
+          "rows_pulled": 0,
+          "bytes_pulled": 0,
+          "copy_db_to_world_mean_us": 0.07688246153846154,
+          "copy_db_to_world_p50_us": 0.042,
+          "copy_db_to_world_p95_us": 0.167,
+          "copy_db_to_world_p99_us": 0.292,
+          "copy_db_to_world_max_us": 61.584,
+          "world_run_mean_us": 1.7662923974358973,
+          "world_run_p50_us": 1.417,
+          "world_run_p95_us": 2.584,
+          "world_run_p99_us": 8.209,
+          "world_run_max_us": 1150.917,
+          "pre_commit_mean_us": 47.17103271794872,
+          "pre_commit_p50_us": 31.0,
+          "pre_commit_p95_us": 72.959,
+          "pre_commit_p99_us": 118.833,
+          "pre_commit_max_us": 73598.0,
+          "commit_mean_us": 2.3181813076923077,
+          "commit_p50_us": 1.417,
+          "commit_p95_us": 4.75,
+          "commit_p99_us": 12.875,
+          "commit_max_us": 2219.416,
+          "post_step_mean_us": 0.017828525641025644,
+          "post_step_p50_us": 0.0,
+          "post_step_p95_us": 0.042,
+          "post_step_p99_us": 0.042,
+          "post_step_max_us": 9.583,
+          "callback_mean_us": 47.2281386025641,
+          "callback_p50_us": 31.041,
+          "callback_p95_us": 73.042,
+          "callback_p99_us": 118.874,
+          "callback_max_us": 73598.291,
+          "total_cycle_mean_us": 51.753550153846156,
+          "total_cycle_p50_us": 34.708,
+          "total_cycle_p95_us": 82.084,
+          "total_cycle_p99_us": 129.625,
+          "total_cycle_max_us": 73669.0
+        },
+        "witness": null
+      }
+    ]
+  },
+  "tier3b_udp_inline_l4v6": {
+    "idle_rt": {
+      "symbol": "aleph_udp_guard_step",
+      "n_drones": 1,
+      "duration_s": 10.0,
+      "total_ticks": 80000,
+      "steady_cycles": 78000,
+      "warmup_ticks": 2000,
+      "realtime": true,
+      "contend_procs": 0,
+      "wall_s": 9.7667,
+      "throughput_hz": 7986.35,
+      "rt_factor": 0.998,
+      "pre_commit_mean_us": 58.73,
+      "pre_commit_p50_us": 49.96,
+      "pre_commit_p95_us": 115.71,
+      "pre_commit_p99_us": 194.04,
+      "pre_commit_max_us": 1639.58,
+      "world_run_mean_us": 2.83,
+      "world_run_p95_us": 5.29,
+      "commit_mean_us": 3.47,
+      "commit_p95_us": 7.46,
+      "step_p50_us": 49.96,
+      "step_p95_us": 115.71,
+      "total_cycle_mean_us": 124.95,
+      "behind_cycles": 30,
+      "late_pct": 0.0385,
+      "drift_resets": 5,
+      "commit_mode": "write_behind",
+      "rows_pulled": 0,
+      "bytes_pulled": 0,
+      "phase_stats": {
+        "transport": "udp_connected",
+        "cntfrq_hz": 1000000000,
+        "inline_guard": true,
+        "kernel_bytes": 608,
+        "rows": [
+          {
+            "row": 0,
+            "steps": 80000,
+            "warmup_ok": 4000,
+            "max_motor": 0.574,
+            "max_alt": 20.111718,
+            "guard_alarms": 0,
+            "guard_trace_hash": "0x7a32521aab622e9a",
+            "marshal": {
+              "mean_ns": 140.8,
+              "p50_ns": 83.0,
+              "p95_ns": 375.0,
+              "p99_ns": 625.0,
+              "max_ns": 113361.0
+            },
+            "transport": {
+              "mean_ns": 56944.8,
+              "p50_ns": 48352.0,
+              "p95_ns": 112677.0,
+              "p99_ns": 188105.0,
+              "max_ns": 1636533.0
+            },
+            "fc_compute": {
+              "mean_ns": 0.0,
+              "p50_ns": 0.0,
+              "p95_ns": 0.0,
+              "p99_ns": 0.0,
+              "max_ns": 0.0
+            },
+            "guard_l4v6": {
+              "mean_ns": 345.7,
+              "p50_ns": 167.0,
+              "p95_ns": 709.0,
+              "p99_ns": 2292.0,
+              "max_ns": 631517.0
+            },
+            "writeback": {
+              "mean_ns": 12.9,
+              "p50_ns": 0.0,
+              "p95_ns": 42.0,
+              "p99_ns": 125.0,
+              "max_ns": 25600.0
+            },
+            "total_hook": {
+              "mean_ns": 57444.2,
+              "p50_ns": 48826.0,
+              "p95_ns": 113595.0,
+              "p99_ns": 189164.0,
+              "max_ns": 1637324.0
+            }
+          }
+        ]
+      }
+    },
+    "loaded_4x64m_rt": {
+      "symbol": "aleph_udp_guard_step",
+      "n_drones": 1,
+      "duration_s": 10.0,
+      "total_ticks": 80000,
+      "steady_cycles": 78000,
+      "warmup_ticks": 2000,
+      "realtime": true,
+      "contend_procs": 4,
+      "wall_s": 9.7546,
+      "throughput_hz": 7996.25,
+      "rt_factor": 1.0,
+      "pre_commit_mean_us": 68.06,
+      "pre_commit_p50_us": 59.83,
+      "pre_commit_p95_us": 117.5,
+      "pre_commit_p99_us": 165.92,
+      "pre_commit_max_us": 1385.62,
+      "world_run_mean_us": 2.85,
+      "world_run_p95_us": 4.46,
+      "commit_mean_us": 3.74,
+      "commit_p95_us": 5.75,
+      "step_p50_us": 59.83,
+      "step_p95_us": 117.5,
+      "total_cycle_mean_us": 124.78,
+      "behind_cycles": 0,
+      "late_pct": 0.0,
+      "drift_resets": 0,
+      "commit_mode": "write_behind",
+      "rows_pulled": 0,
+      "bytes_pulled": 0,
+      "phase_stats": {
+        "transport": "udp_connected",
+        "cntfrq_hz": 1000000000,
+        "inline_guard": true,
+        "kernel_bytes": 608,
+        "rows": [
+          {
+            "row": 0,
+            "steps": 80000,
+            "warmup_ok": 4000,
+            "max_motor": 0.574,
+            "max_alt": 20.111718,
+            "guard_alarms": 0,
+            "guard_trace_hash": "0x7a32521aab622e9a",
+            "marshal": {
+              "mean_ns": 163.6,
+              "p50_ns": 125.0,
+              "p95_ns": 334.0,
+              "p99_ns": 541.0,
+              "max_ns": 250682.0
+            },
+            "transport": {
+              "mean_ns": 66342.2,
+              "p50_ns": 58119.0,
+              "p95_ns": 115278.0,
+              "p99_ns": 162938.0,
+              "max_ns": 1380458.0
+            },
+            "fc_compute": {
+              "mean_ns": 0.0,
+              "p50_ns": 0.0,
+              "p95_ns": 0.0,
+              "p99_ns": 0.0,
+              "max_ns": 0.0
+            },
+            "guard_l4v6": {
+              "mean_ns": 329.2,
+              "p50_ns": 226.0,
+              "p95_ns": 666.0,
+              "p99_ns": 1184.0,
+              "max_ns": 252016.0
+            },
+            "writeback": {
+              "mean_ns": 12.4,
+              "p50_ns": 0.0,
+              "p95_ns": 42.0,
+              "p99_ns": 125.0,
+              "max_ns": 49201.0
+            },
+            "total_hook": {
+              "mean_ns": 66847.4,
+              "p50_ns": 58619.0,
+              "p95_ns": 115928.0,
+              "p99_ns": 163713.0,
+              "max_ns": 1382083.0
+            }
+          }
+        ]
+      }
+    },
+    "unpaced_afap": {
+      "symbol": "aleph_udp_guard_step",
+      "n_drones": 1,
+      "duration_s": 10.0,
+      "total_ticks": 80000,
+      "steady_cycles": 78000,
+      "warmup_ticks": 2000,
+      "realtime": false,
+      "contend_procs": 0,
+      "wall_s": 4.1335,
+      "throughput_hz": 18870.38,
+      "rt_factor": 2.359,
+      "pre_commit_mean_us": 47.24,
+      "pre_commit_p50_us": 43.38,
+      "pre_commit_p95_us": 81.88,
+      "pre_commit_p99_us": 122.5,
+      "pre_commit_max_us": 1154.83,
+      "world_run_mean_us": 2.03,
+      "world_run_p95_us": 3.04,
+      "commit_mean_us": 2.97,
+      "commit_p95_us": 5.46,
+      "step_p50_us": 43.38,
+      "step_p95_us": 81.88,
+      "total_cycle_mean_us": 52.86,
+      "behind_cycles": 0,
+      "late_pct": 0.0,
+      "drift_resets": 0,
+      "commit_mode": "write_behind",
+      "rows_pulled": 0,
+      "bytes_pulled": 0,
+      "phase_stats": {
+        "transport": "udp_connected",
+        "cntfrq_hz": 1000000000,
+        "inline_guard": true,
+        "kernel_bytes": 608,
+        "rows": [
+          {
+            "row": 0,
+            "steps": 80000,
+            "warmup_ok": 4000,
+            "max_motor": 0.574,
+            "max_alt": 20.109876,
+            "guard_alarms": 0,
+            "guard_trace_hash": "0xd021c93a7dfd8009",
+            "marshal": {
+              "mean_ns": 68.3,
+              "p50_ns": 42.0,
+              "p95_ns": 167.0,
+              "p99_ns": 375.0,
+              "max_ns": 39933.0
+            },
+            "transport": {
+              "mean_ns": 46194.6,
+              "p50_ns": 42517.0,
+              "p95_ns": 79803.0,
+              "p99_ns": 120237.0,
+              "max_ns": 1153817.0
+            },
+            "fc_compute": {
+              "mean_ns": 0.0,
+              "p50_ns": 0.0,
+              "p95_ns": 0.0,
+              "p99_ns": 0.0,
+              "max_ns": 0.0
+            },
+            "guard_l4v6": {
+              "mean_ns": 210.1,
+              "p50_ns": 125.0,
+              "p95_ns": 333.0,
+              "p99_ns": 875.0,
+              "max_ns": 79453.0
+            },
+            "writeback": {
+              "mean_ns": 6.3,
+              "p50_ns": 0.0,
+              "p95_ns": 42.0,
+              "p99_ns": 83.0,
+              "max_ns": 14185.0
+            },
+            "total_hook": {
+              "mean_ns": 46479.3,
+              "p50_ns": 42767.0,
+              "p95_ns": 80385.0,
+              "p99_ns": 120696.0,
+              "max_ns": 1153983.0
+            }
+          }
+        ]
+      }
+    }
+  },
+  "tier4a_shm_128b_inline_l4v6": {
+    "idle_rt": {
+      "symbol": "aleph_shm_lockstep_step",
+      "n_drones": 1,
+      "duration_s": 10.0,
+      "total_ticks": 80000,
+      "steady_cycles": 78000,
+      "warmup_ticks": 2000,
+      "realtime": true,
+      "contend_procs": 0,
+      "wall_s": 9.7536,
+      "throughput_hz": 7997.03,
+      "rt_factor": 1.0,
+      "pre_commit_mean_us": 1.8,
+      "pre_commit_p50_us": 0.75,
+      "pre_commit_p95_us": 5.21,
+      "pre_commit_p99_us": 20.62,
+      "pre_commit_max_us": 465.83,
+      "world_run_mean_us": 2.4,
+      "world_run_p95_us": 5.33,
+      "commit_mean_us": 2.31,
+      "commit_p95_us": 4.75,
+      "step_p50_us": 0.75,
+      "step_p95_us": 5.21,
+      "total_cycle_mean_us": 124.82,
+      "behind_cycles": 0,
+      "late_pct": 0.0,
+      "drift_resets": 0,
+      "commit_mode": "write_behind",
+      "rows_pulled": 0,
+      "bytes_pulled": 0,
+      "phase_stats": {
+        "transport": "shm_waitfree_128b",
+        "cntfrq_hz": 1000000000,
+        "inline_guard": true,
+        "kernel_bytes": 608,
+        "rows": [
+          {
+            "row": 0,
+            "steps": 80000,
+            "warmup_ok": 0,
+            "max_motor": 1.0,
+            "max_alt": 2.611147,
+            "guard_alarms": 19408,
+            "guard_trace_hash": "0x7172eefa4d40e4d2",
+            "marshal": {
+              "mean_ns": 112.8,
+              "p50_ns": 83.0,
+              "p95_ns": 333.0,
+              "p99_ns": 625.0,
+              "max_ns": 73761.0
+            },
+            "transport": {
+              "mean_ns": 903.2,
+              "p50_ns": 167.0,
+              "p95_ns": 2583.0,
+              "p99_ns": 16685.0,
+              "max_ns": 457846.0
+            },
+            "fc_compute": {
+              "mean_ns": 5.6,
+              "p50_ns": 0.0,
+              "p95_ns": 42.0,
+              "p99_ns": 83.0,
+              "max_ns": 15667.0
+            },
+            "guard_l4v6": {
+              "mean_ns": 181.1,
+              "p50_ns": 125.0,
+              "p95_ns": 458.0,
+              "p99_ns": 1042.0,
+              "max_ns": 68120.0
+            },
+            "writeback": {
+              "mean_ns": 6.8,
+              "p50_ns": 0.0,
+              "p95_ns": 42.0,
+              "p99_ns": 83.0,
+              "max_ns": 47494.0
+            },
+            "total_hook": {
+              "mean_ns": 1203.8,
+              "p50_ns": 375.0,
+              "p95_ns": 3416.0,
+              "p99_ns": 17791.0,
+              "max_ns": 459888.0
+            }
+          }
+        ]
+      }
+    },
+    "loaded_4x64m_rt": {
+      "symbol": "aleph_shm_lockstep_step",
+      "n_drones": 1,
+      "duration_s": 10.0,
+      "total_ticks": 80000,
+      "steady_cycles": 78000,
+      "warmup_ticks": 2000,
+      "realtime": true,
+      "contend_procs": 4,
+      "wall_s": 9.7539,
+      "throughput_hz": 7996.82,
+      "rt_factor": 1.0,
+      "pre_commit_mean_us": 2.33,
+      "pre_commit_p50_us": 1.17,
+      "pre_commit_p95_us": 6.5,
+      "pre_commit_p99_us": 27.71,
+      "pre_commit_max_us": 573.21,
+      "world_run_mean_us": 2.84,
+      "world_run_p95_us": 5.08,
+      "commit_mean_us": 3.22,
+      "commit_p95_us": 5.17,
+      "step_p50_us": 1.17,
+      "step_p95_us": 6.5,
+      "total_cycle_mean_us": 124.79,
+      "behind_cycles": 0,
+      "late_pct": 0.0,
+      "drift_resets": 0,
+      "commit_mode": "write_behind",
+      "rows_pulled": 0,
+      "bytes_pulled": 0,
+      "phase_stats": {
+        "transport": "shm_waitfree_128b",
+        "cntfrq_hz": 1000000000,
+        "inline_guard": true,
+        "kernel_bytes": 608,
+        "rows": [
+          {
+            "row": 0,
+            "steps": 80000,
+            "warmup_ok": 0,
+            "max_motor": 1.0,
+            "max_alt": 2.611147,
+            "guard_alarms": 19408,
+            "guard_trace_hash": "0x7172eefa4d40e4d2",
+            "marshal": {
+              "mean_ns": 173.3,
+              "p50_ns": 125.0,
+              "p95_ns": 375.0,
+              "p99_ns": 584.0,
+              "max_ns": 102071.0
+            },
+            "transport": {
+              "mean_ns": 1152.6,
+              "p50_ns": 333.0,
+              "p95_ns": 3459.0,
+              "p99_ns": 22500.0,
+              "max_ns": 567417.0
+            },
+            "fc_compute": {
+              "mean_ns": 7.1,
+              "p50_ns": 0.0,
+              "p95_ns": 42.0,
+              "p99_ns": 83.0,
+              "max_ns": 74661.0
+            },
+            "guard_l4v6": {
+              "mean_ns": 237.8,
+              "p50_ns": 167.0,
+              "p95_ns": 500.0,
+              "p99_ns": 917.0,
+              "max_ns": 62286.0
+            },
+            "writeback": {
+              "mean_ns": 7.6,
+              "p50_ns": 0.0,
+              "p95_ns": 42.0,
+              "p99_ns": 84.0,
+              "max_ns": 22434.0
+            },
+            "total_hook": {
+              "mean_ns": 1571.3,
+              "p50_ns": 625.0,
+              "p95_ns": 4542.0,
+              "p99_ns": 24226.0,
+              "max_ns": 568917.0
+            }
+          }
+        ]
+      }
+    },
+    "unpaced_afap": {
+      "symbol": "aleph_shm_lockstep_step",
+      "n_drones": 1,
+      "duration_s": 10.0,
+      "total_ticks": 80000,
+      "steady_cycles": 78000,
+      "warmup_ticks": 2000,
+      "realtime": false,
+      "contend_procs": 0,
+      "wall_s": 0.3046,
+      "throughput_hz": 256071.86,
+      "rt_factor": 32.009,
+      "pre_commit_mean_us": 0.81,
+      "pre_commit_p50_us": 0.46,
+      "pre_commit_p95_us": 0.96,
+      "pre_commit_p99_us": 9.58,
+      "pre_commit_max_us": 212.92,
+      "world_run_mean_us": 1.42,
+      "world_run_p95_us": 1.83,
+      "commit_mean_us": 1.24,
+      "commit_p95_us": 3.42,
+      "step_p50_us": 0.46,
+      "step_p95_us": 0.96,
+      "total_cycle_mean_us": 3.83,
+      "behind_cycles": 0,
+      "late_pct": 0.0,
+      "drift_resets": 0,
+      "commit_mode": "write_behind",
+      "rows_pulled": 0,
+      "bytes_pulled": 0,
+      "phase_stats": {
+        "transport": "shm_waitfree_128b",
+        "cntfrq_hz": 1000000000,
+        "inline_guard": true,
+        "kernel_bytes": 608,
+        "rows": [
+          {
+            "row": 0,
+            "steps": 80000,
+            "warmup_ok": 0,
+            "max_motor": 1.0,
+            "max_alt": 2.611147,
+            "guard_alarms": 19408,
+            "guard_trace_hash": "0x7172eefa4d40e4d2",
+            "marshal": {
+              "mean_ns": 42.9,
+              "p50_ns": 42.0,
+              "p95_ns": 84.0,
+              "p99_ns": 166.0,
+              "max_ns": 27684.0
+            },
+            "transport": {
+              "mean_ns": 391.0,
+              "p50_ns": 125.0,
+              "p95_ns": 334.0,
+              "p99_ns": 7833.0,
+              "max_ns": 212123.0
+            },
+            "fc_compute": {
+              "mean_ns": 2.8,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 6875.0
+            },
+            "guard_l4v6": {
+              "mean_ns": 77.2,
+              "p50_ns": 42.0,
+              "p95_ns": 125.0,
+              "p99_ns": 250.0,
+              "max_ns": 37827.0
+            },
+            "writeback": {
+              "mean_ns": 2.2,
+              "p50_ns": 0.0,
+              "p95_ns": 0.0,
+              "p99_ns": 42.0,
+              "max_ns": 6416.0
+            },
+            "total_hook": {
+              "mean_ns": 513.2,
+              "p50_ns": 209.0,
+              "p95_ns": 542.0,
+              "p99_ns": 8309.0,
+              "max_ns": 212457.0
+            }
+          }
+        ]
+      }
+    }
+  },
+  "tier4b_aot_zero_python_shm_l4v6": {
+    "idle_afap": {
+      "mode": "aot_zero_python_shm",
+      "total_ticks": 80000,
+      "steady_ticks": 78000,
+      "steady_s": 0.033629,
+      "throughput_hz": 2319418.3,
+      "rt_factor": 289.93,
+      "inline_guard": true,
+      "max_alt_m": 74.1361,
+      "max_motor": 0.622,
+      "guard_alarms": 0,
+      "guard_trace_hash": "0x3e17e438c9443c55",
+      "cntfrq_hz": 1000000000,
+      "physics_aot": {
+        "mean_ns": 114.9,
+        "p50_ns": 84.0,
+        "p95_ns": 125.0,
+        "p99_ns": 167.0,
+        "max_ns": 33642.0
+      },
+      "marshal": {
+        "mean_ns": 10.5,
+        "p50_ns": 0.0,
+        "p95_ns": 42.0,
+        "p99_ns": 42.0,
+        "max_ns": 16142.0
+      },
+      "ipc_roundtrip": {
+        "mean_ns": 220.2,
+        "p50_ns": 125.0,
+        "p95_ns": 333.0,
+        "p99_ns": 459.0,
+        "max_ns": 49161.0
+      },
+      "fc_compute": {
+        "mean_ns": 4.2,
+        "p50_ns": 0.0,
+        "p95_ns": 42.0,
+        "p99_ns": 42.0,
+        "max_ns": 7250.0
+      },
+      "guard_l4v6": {
+        "mean_ns": 66.3,
+        "p50_ns": 42.0,
+        "p95_ns": 125.0,
+        "p99_ns": 167.0,
+        "max_ns": 33851.0
+      },
+      "total_tick": {
+        "mean_ns": 411.9,
+        "p50_ns": 292.0,
+        "p95_ns": 541.0,
+        "p99_ns": 1083.0,
+        "max_ns": 49536.0
+      }
+    },
+    "loaded_4x64m_afap": {
+      "mode": "aot_zero_python_shm",
+      "total_ticks": 80000,
+      "steady_ticks": 78000,
+      "steady_s": 0.032022,
+      "throughput_hz": 2435814.2,
+      "rt_factor": 304.48,
+      "inline_guard": true,
+      "max_alt_m": 74.1361,
+      "max_motor": 0.622,
+      "guard_alarms": 0,
+      "guard_trace_hash": "0x3e17e438c9443c55",
+      "cntfrq_hz": 1000000000,
+      "physics_aot": {
+        "mean_ns": 115.9,
+        "p50_ns": 125.0,
+        "p95_ns": 125.0,
+        "p99_ns": 167.0,
+        "max_ns": 82535.0
+      },
+      "marshal": {
+        "mean_ns": 8.6,
+        "p50_ns": 0.0,
+        "p95_ns": 42.0,
+        "p99_ns": 42.0,
+        "max_ns": 7375.0
+      },
+      "ipc_roundtrip": {
+        "mean_ns": 178.4,
+        "p50_ns": 125.0,
+        "p95_ns": 333.0,
+        "p99_ns": 375.0,
+        "max_ns": 93927.0
+      },
+      "fc_compute": {
+        "mean_ns": 6.0,
+        "p50_ns": 0.0,
+        "p95_ns": 42.0,
+        "p99_ns": 42.0,
+        "max_ns": 21708.0
+      },
+      "guard_l4v6": {
+        "mean_ns": 84.4,
+        "p50_ns": 83.0,
+        "p95_ns": 125.0,
+        "p99_ns": 167.0,
+        "max_ns": 332152.0
+      },
+      "total_tick": {
+        "mean_ns": 387.3,
+        "p50_ns": 292.0,
+        "p95_ns": 541.0,
+        "p99_ns": 584.0,
+        "max_ns": 332361.0
+      }
+    }
+  },
+  "multi_drone_shm_scaling": [
+    {
+      "symbol": "aleph_shm_lockstep_step",
+      "n_drones": 1,
+      "duration_s": 10.0,
+      "total_ticks": 80000,
+      "steady_cycles": 78000,
+      "warmup_ticks": 2000,
+      "realtime": false,
+      "contend_procs": 0,
+      "wall_s": 0.3443,
+      "throughput_hz": 226551.44,
+      "rt_factor": 28.319,
+      "pre_commit_mean_us": 0.97,
+      "pre_commit_p50_us": 0.5,
+      "pre_commit_p95_us": 0.83,
+      "pre_commit_p99_us": 9.12,
+      "pre_commit_max_us": 781.79,
+      "world_run_mean_us": 1.54,
+      "world_run_p95_us": 1.83,
+      "commit_mean_us": 1.45,
+      "commit_p95_us": 3.75,
+      "step_p50_us": 0.5,
+      "step_p95_us": 0.83,
+      "total_cycle_mean_us": 4.32,
+      "behind_cycles": 0,
+      "late_pct": 0.0,
+      "drift_resets": 0,
+      "commit_mode": "write_behind",
+      "rows_pulled": 0,
+      "bytes_pulled": 0,
+      "phase_stats": {
+        "transport": "shm_waitfree_128b",
+        "cntfrq_hz": 1000000000,
+        "inline_guard": true,
+        "kernel_bytes": 608,
+        "rows": [
+          {
+            "row": 0,
+            "steps": 80000,
+            "warmup_ok": 0,
+            "max_motor": 1.0,
+            "max_alt": 2.611147,
+            "guard_alarms": 19408,
+            "guard_trace_hash": "0x7172eefa4d40e4d2",
+            "marshal": {
+              "mean_ns": 47.5,
+              "p50_ns": 42.0,
+              "p95_ns": 84.0,
+              "p99_ns": 125.0,
+              "max_ns": 104612.0
+            },
+            "transport": {
+              "mean_ns": 517.3,
+              "p50_ns": 125.0,
+              "p95_ns": 334.0,
+              "p99_ns": 7250.0,
+              "max_ns": 781082.0
+            },
+            "fc_compute": {
+              "mean_ns": 3.2,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 8958.0
+            },
+            "guard_l4v6": {
+              "mean_ns": 86.1,
+              "p50_ns": 83.0,
+              "p95_ns": 167.0,
+              "p99_ns": 250.0,
+              "max_ns": 71160.0
+            },
+            "writeback": {
+              "mean_ns": 2.1,
+              "p50_ns": 0.0,
+              "p95_ns": 0.0,
+              "p99_ns": 42.0,
+              "max_ns": 250.0
+            },
+            "total_hook": {
+              "mean_ns": 653.0,
+              "p50_ns": 250.0,
+              "p95_ns": 500.0,
+              "p99_ns": 7750.0,
+              "max_ns": 781457.0
+            }
+          }
+        ]
+      },
+      "aggregate_drone_hz": 226551.4
+    },
+    {
+      "symbol": "aleph_shm_lockstep_step",
+      "n_drones": 2,
+      "duration_s": 10.0,
+      "total_ticks": 80000,
+      "steady_cycles": 78000,
+      "warmup_ticks": 2000,
+      "realtime": false,
+      "contend_procs": 0,
+      "wall_s": 0.4949,
+      "throughput_hz": 157610.48,
+      "rt_factor": 19.701,
+      "pre_commit_mean_us": 1.8,
+      "pre_commit_p50_us": 1.04,
+      "pre_commit_p95_us": 2.0,
+      "pre_commit_p99_us": 12.12,
+      "pre_commit_max_us": 693.46,
+      "world_run_mean_us": 2.33,
+      "world_run_p95_us": 2.83,
+      "commit_mean_us": 1.65,
+      "commit_p95_us": 3.83,
+      "step_p50_us": 1.04,
+      "step_p95_us": 2.0,
+      "total_cycle_mean_us": 6.25,
+      "behind_cycles": 0,
+      "late_pct": 0.0,
+      "drift_resets": 0,
+      "commit_mode": "write_behind",
+      "rows_pulled": 0,
+      "bytes_pulled": 0,
+      "phase_stats": {
+        "transport": "shm_waitfree_128b",
+        "cntfrq_hz": 1000000000,
+        "inline_guard": true,
+        "kernel_bytes": 608,
+        "rows": [
+          {
+            "row": 0,
+            "steps": 80000,
+            "warmup_ok": 0,
+            "max_motor": 1.0,
+            "max_alt": 2.611147,
+            "guard_alarms": 19408,
+            "guard_trace_hash": "0x7172eefa4d40e4d2",
+            "marshal": {
+              "mean_ns": 53.3,
+              "p50_ns": 42.0,
+              "p95_ns": 84.0,
+              "p99_ns": 125.0,
+              "max_ns": 70244.0
+            },
+            "transport": {
+              "mean_ns": 558.2,
+              "p50_ns": 208.0,
+              "p95_ns": 375.0,
+              "p99_ns": 6500.0,
+              "max_ns": 691679.0
+            },
+            "fc_compute": {
+              "mean_ns": 2.9,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 6435.0
+            },
+            "guard_l4v6": {
+              "mean_ns": 101.7,
+              "p50_ns": 83.0,
+              "p95_ns": 167.0,
+              "p99_ns": 250.0,
+              "max_ns": 191814.0
+            },
+            "writeback": {
+              "mean_ns": 2.3,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 250.0
+            },
+            "total_hook": {
+              "mean_ns": 715.5,
+              "p50_ns": 375.0,
+              "p95_ns": 559.0,
+              "p99_ns": 6834.0,
+              "max_ns": 691970.0
+            }
+          },
+          {
+            "row": 1,
+            "steps": 80000,
+            "warmup_ok": 0,
+            "max_motor": 1.0,
+            "max_alt": 2.611147,
+            "guard_alarms": 19408,
+            "guard_trace_hash": "0x7172eefa4d40e4d2",
+            "marshal": {
+              "mean_ns": 49.1,
+              "p50_ns": 42.0,
+              "p95_ns": 84.0,
+              "p99_ns": 84.0,
+              "max_ns": 55244.0
+            },
+            "transport": {
+              "mean_ns": 446.6,
+              "p50_ns": 208.0,
+              "p95_ns": 334.0,
+              "p99_ns": 5584.0,
+              "max_ns": 565543.0
+            },
+            "fc_compute": {
+              "mean_ns": 3.1,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 7667.0
+            },
+            "guard_l4v6": {
+              "mean_ns": 102.8,
+              "p50_ns": 84.0,
+              "p95_ns": 167.0,
+              "p99_ns": 167.0,
+              "max_ns": 172355.0
+            },
+            "writeback": {
+              "mean_ns": 2.9,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 52642.0
+            },
+            "total_hook": {
+              "mean_ns": 601.3,
+              "p50_ns": 375.0,
+              "p95_ns": 500.0,
+              "p99_ns": 6058.0,
+              "max_ns": 566542.0
+            }
+          }
+        ]
+      },
+      "aggregate_drone_hz": 315221.0
+    },
+    {
+      "symbol": "aleph_shm_lockstep_step",
+      "n_drones": 4,
+      "duration_s": 10.0,
+      "total_ticks": 80000,
+      "steady_cycles": 78000,
+      "warmup_ticks": 2000,
+      "realtime": false,
+      "contend_procs": 0,
+      "wall_s": 0.758,
+      "throughput_hz": 102896.81,
+      "rt_factor": 12.862,
+      "pre_commit_mean_us": 3.08,
+      "pre_commit_p50_us": 2.0,
+      "pre_commit_p95_us": 8.21,
+      "pre_commit_p99_us": 27.33,
+      "pre_commit_max_us": 903.75,
+      "world_run_mean_us": 4.05,
+      "world_run_p95_us": 4.83,
+      "commit_mean_us": 1.75,
+      "commit_p95_us": 4.08,
+      "step_p50_us": 2.0,
+      "step_p95_us": 8.21,
+      "total_cycle_mean_us": 9.62,
+      "behind_cycles": 0,
+      "late_pct": 0.0,
+      "drift_resets": 0,
+      "commit_mode": "write_behind",
+      "rows_pulled": 0,
+      "bytes_pulled": 0,
+      "phase_stats": {
+        "transport": "shm_waitfree_128b",
+        "cntfrq_hz": 1000000000,
+        "inline_guard": true,
+        "kernel_bytes": 608,
+        "rows": [
+          {
+            "row": 0,
+            "steps": 80000,
+            "warmup_ok": 0,
+            "max_motor": 1.0,
+            "max_alt": 2.611147,
+            "guard_alarms": 19408,
+            "guard_trace_hash": "0x7172eefa4d40e4d2",
+            "marshal": {
+              "mean_ns": 55.8,
+              "p50_ns": 42.0,
+              "p95_ns": 84.0,
+              "p99_ns": 125.0,
+              "max_ns": 39910.0
+            },
+            "transport": {
+              "mean_ns": 418.3,
+              "p50_ns": 208.0,
+              "p95_ns": 334.0,
+              "p99_ns": 7000.0,
+              "max_ns": 295593.0
+            },
+            "fc_compute": {
+              "mean_ns": 3.2,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 10642.0
+            },
+            "guard_l4v6": {
+              "mean_ns": 110.6,
+              "p50_ns": 84.0,
+              "p95_ns": 167.0,
+              "p99_ns": 250.0,
+              "max_ns": 70743.0
+            },
+            "writeback": {
+              "mean_ns": 2.5,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 9017.0
+            },
+            "total_hook": {
+              "mean_ns": 587.3,
+              "p50_ns": 375.0,
+              "p95_ns": 500.0,
+              "p99_ns": 7500.0,
+              "max_ns": 298343.0
+            }
+          },
+          {
+            "row": 1,
+            "steps": 80000,
+            "warmup_ok": 0,
+            "max_motor": 1.0,
+            "max_alt": 2.611147,
+            "guard_alarms": 19408,
+            "guard_trace_hash": "0x7172eefa4d40e4d2",
+            "marshal": {
+              "mean_ns": 50.8,
+              "p50_ns": 42.0,
+              "p95_ns": 84.0,
+              "p99_ns": 84.0,
+              "max_ns": 12084.0
+            },
+            "transport": {
+              "mean_ns": 414.6,
+              "p50_ns": 208.0,
+              "p95_ns": 334.0,
+              "p99_ns": 7167.0,
+              "max_ns": 148963.0
+            },
+            "fc_compute": {
+              "mean_ns": 3.3,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 4833.0
+            },
+            "guard_l4v6": {
+              "mean_ns": 106.0,
+              "p50_ns": 84.0,
+              "p95_ns": 167.0,
+              "p99_ns": 167.0,
+              "max_ns": 71886.0
+            },
+            "writeback": {
+              "mean_ns": 2.4,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 25726.0
+            },
+            "total_hook": {
+              "mean_ns": 573.9,
+              "p50_ns": 375.0,
+              "p95_ns": 500.0,
+              "p99_ns": 7542.0,
+              "max_ns": 149088.0
+            }
+          },
+          {
+            "row": 2,
+            "steps": 80000,
+            "warmup_ok": 0,
+            "max_motor": 1.0,
+            "max_alt": 2.611147,
+            "guard_alarms": 19408,
+            "guard_trace_hash": "0x7172eefa4d40e4d2",
+            "marshal": {
+              "mean_ns": 52.2,
+              "p50_ns": 42.0,
+              "p95_ns": 84.0,
+              "p99_ns": 84.0,
+              "max_ns": 58910.0
+            },
+            "transport": {
+              "mean_ns": 445.0,
+              "p50_ns": 208.0,
+              "p95_ns": 334.0,
+              "p99_ns": 7417.0,
+              "max_ns": 431538.0
+            },
+            "fc_compute": {
+              "mean_ns": 3.6,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 38268.0
+            },
+            "guard_l4v6": {
+              "mean_ns": 108.2,
+              "p50_ns": 84.0,
+              "p95_ns": 167.0,
+              "p99_ns": 167.0,
+              "max_ns": 74368.0
+            },
+            "writeback": {
+              "mean_ns": 2.2,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 292.0
+            },
+            "total_hook": {
+              "mean_ns": 607.6,
+              "p50_ns": 375.0,
+              "p95_ns": 500.0,
+              "p99_ns": 7750.0,
+              "max_ns": 431746.0
+            }
+          },
+          {
+            "row": 3,
+            "steps": 80000,
+            "warmup_ok": 0,
+            "max_motor": 1.0,
+            "max_alt": 2.611147,
+            "guard_alarms": 19408,
+            "guard_trace_hash": "0x7172eefa4d40e4d2",
+            "marshal": {
+              "mean_ns": 52.1,
+              "p50_ns": 42.0,
+              "p95_ns": 84.0,
+              "p99_ns": 84.0,
+              "max_ns": 43660.0
+            },
+            "transport": {
+              "mean_ns": 445.6,
+              "p50_ns": 208.0,
+              "p95_ns": 334.0,
+              "p99_ns": 7518.0,
+              "max_ns": 106553.0
+            },
+            "fc_compute": {
+              "mean_ns": 3.1,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 4875.0
+            },
+            "guard_l4v6": {
+              "mean_ns": 95.8,
+              "p50_ns": 83.0,
+              "p95_ns": 167.0,
+              "p99_ns": 167.0,
+              "max_ns": 40243.0
+            },
+            "writeback": {
+              "mean_ns": 2.4,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 8375.0
+            },
+            "total_hook": {
+              "mean_ns": 595.9,
+              "p50_ns": 375.0,
+              "p95_ns": 500.0,
+              "p99_ns": 7850.0,
+              "max_ns": 106678.0
+            }
+          }
+        ]
+      },
+      "aggregate_drone_hz": 411587.2
+    },
+    {
+      "symbol": "aleph_shm_lockstep_step",
+      "n_drones": 8,
+      "duration_s": 10.0,
+      "total_ticks": 80000,
+      "steady_cycles": 78000,
+      "warmup_ticks": 2000,
+      "realtime": false,
+      "contend_procs": 0,
+      "wall_s": 1.3343,
+      "throughput_hz": 58458.58,
+      "rt_factor": 7.307,
+      "pre_commit_mean_us": 6.24,
+      "pre_commit_p50_us": 3.58,
+      "pre_commit_p95_us": 15.96,
+      "pre_commit_p99_us": 55.54,
+      "pre_commit_max_us": 8204.25,
+      "world_run_mean_us": 7.24,
+      "world_run_p95_us": 8.04,
+      "commit_mean_us": 2.51,
+      "commit_p95_us": 4.79,
+      "step_p50_us": 3.58,
+      "step_p95_us": 15.96,
+      "total_cycle_mean_us": 17.01,
+      "behind_cycles": 0,
+      "late_pct": 0.0,
+      "drift_resets": 0,
+      "commit_mode": "write_behind",
+      "rows_pulled": 0,
+      "bytes_pulled": 0,
+      "phase_stats": {
+        "transport": "shm_waitfree_128b",
+        "cntfrq_hz": 1000000000,
+        "inline_guard": true,
+        "kernel_bytes": 608,
+        "rows": [
+          {
+            "row": 0,
+            "steps": 80000,
+            "warmup_ok": 0,
+            "max_motor": 1.0,
+            "max_alt": 2.611147,
+            "guard_alarms": 19408,
+            "guard_trace_hash": "0x7172eefa4d40e4d2",
+            "marshal": {
+              "mean_ns": 58.8,
+              "p50_ns": 42.0,
+              "p95_ns": 84.0,
+              "p99_ns": 167.0,
+              "max_ns": 66493.0
+            },
+            "transport": {
+              "mean_ns": 472.5,
+              "p50_ns": 208.0,
+              "p95_ns": 333.0,
+              "p99_ns": 4435.0,
+              "max_ns": 1673740.0
+            },
+            "fc_compute": {
+              "mean_ns": 3.1,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 3666.0
+            },
+            "guard_l4v6": {
+              "mean_ns": 119.1,
+              "p50_ns": 84.0,
+              "p95_ns": 167.0,
+              "p99_ns": 291.0,
+              "max_ns": 367128.0
+            },
+            "writeback": {
+              "mean_ns": 2.7,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 18000.0
+            },
+            "total_hook": {
+              "mean_ns": 653.0,
+              "p50_ns": 375.0,
+              "p95_ns": 500.0,
+              "p99_ns": 5060.0,
+              "max_ns": 1674841.0
+            }
+          },
+          {
+            "row": 1,
+            "steps": 80000,
+            "warmup_ok": 0,
+            "max_motor": 1.0,
+            "max_alt": 2.611147,
+            "guard_alarms": 19408,
+            "guard_trace_hash": "0x7172eefa4d40e4d2",
+            "marshal": {
+              "mean_ns": 63.7,
+              "p50_ns": 42.0,
+              "p95_ns": 84.0,
+              "p99_ns": 84.0,
+              "max_ns": 32350.0
+            },
+            "transport": {
+              "mean_ns": 507.7,
+              "p50_ns": 208.0,
+              "p95_ns": 333.0,
+              "p99_ns": 7333.0,
+              "max_ns": 677820.0
+            },
+            "fc_compute": {
+              "mean_ns": 3.1,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 3584.0
+            },
+            "guard_l4v6": {
+              "mean_ns": 107.9,
+              "p50_ns": 84.0,
+              "p95_ns": 167.0,
+              "p99_ns": 167.0,
+              "max_ns": 66618.0
+            },
+            "writeback": {
+              "mean_ns": 2.2,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 250.0
+            },
+            "total_hook": {
+              "mean_ns": 681.4,
+              "p50_ns": 416.0,
+              "p95_ns": 459.0,
+              "p99_ns": 7750.0,
+              "max_ns": 678987.0
+            }
+          },
+          {
+            "row": 2,
+            "steps": 80000,
+            "warmup_ok": 0,
+            "max_motor": 1.0,
+            "max_alt": 2.611147,
+            "guard_alarms": 19408,
+            "guard_trace_hash": "0x7172eefa4d40e4d2",
+            "marshal": {
+              "mean_ns": 56.3,
+              "p50_ns": 42.0,
+              "p95_ns": 84.0,
+              "p99_ns": 84.0,
+              "max_ns": 248348.0
+            },
+            "transport": {
+              "mean_ns": 566.1,
+              "p50_ns": 208.0,
+              "p95_ns": 333.0,
+              "p99_ns": 4625.0,
+              "max_ns": 6319781.0
+            },
+            "fc_compute": {
+              "mean_ns": 3.1,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 8708.0
+            },
+            "guard_l4v6": {
+              "mean_ns": 109.5,
+              "p50_ns": 84.0,
+              "p95_ns": 167.0,
+              "p99_ns": 167.0,
+              "max_ns": 32642.0
+            },
+            "writeback": {
+              "mean_ns": 2.2,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 7142.0
+            },
+            "total_hook": {
+              "mean_ns": 734.1,
+              "p50_ns": 375.0,
+              "p95_ns": 459.0,
+              "p99_ns": 5042.0,
+              "max_ns": 6321323.0
+            }
+          },
+          {
+            "row": 3,
+            "steps": 80000,
+            "warmup_ok": 0,
+            "max_motor": 1.0,
+            "max_alt": 2.611147,
+            "guard_alarms": 19408,
+            "guard_trace_hash": "0x7172eefa4d40e4d2",
+            "marshal": {
+              "mean_ns": 62.3,
+              "p50_ns": 42.0,
+              "p95_ns": 84.0,
+              "p99_ns": 84.0,
+              "max_ns": 53326.0
+            },
+            "transport": {
+              "mean_ns": 498.8,
+              "p50_ns": 208.0,
+              "p95_ns": 333.0,
+              "p99_ns": 4250.0,
+              "max_ns": 4218276.0
+            },
+            "fc_compute": {
+              "mean_ns": 3.0,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 125.0
+            },
+            "guard_l4v6": {
+              "mean_ns": 104.0,
+              "p50_ns": 84.0,
+              "p95_ns": 167.0,
+              "p99_ns": 167.0,
+              "max_ns": 79410.0
+            },
+            "writeback": {
+              "mean_ns": 2.1,
+              "p50_ns": 0.0,
+              "p95_ns": 0.0,
+              "p99_ns": 42.0,
+              "max_ns": 292.0
+            },
+            "total_hook": {
+              "mean_ns": 667.2,
+              "p50_ns": 416.0,
+              "p95_ns": 459.0,
+              "p99_ns": 4768.0,
+              "max_ns": 4220110.0
+            }
+          },
+          {
+            "row": 4,
+            "steps": 80000,
+            "warmup_ok": 0,
+            "max_motor": 1.0,
+            "max_alt": 2.611147,
+            "guard_alarms": 19408,
+            "guard_trace_hash": "0x7172eefa4d40e4d2",
+            "marshal": {
+              "mean_ns": 51.2,
+              "p50_ns": 42.0,
+              "p95_ns": 84.0,
+              "p99_ns": 84.0,
+              "max_ns": 26143.0
+            },
+            "transport": {
+              "mean_ns": 554.0,
+              "p50_ns": 208.0,
+              "p95_ns": 333.0,
+              "p99_ns": 8000.0,
+              "max_ns": 1633907.0
+            },
+            "fc_compute": {
+              "mean_ns": 3.2,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 14601.0
+            },
+            "guard_l4v6": {
+              "mean_ns": 103.2,
+              "p50_ns": 84.0,
+              "p95_ns": 167.0,
+              "p99_ns": 167.0,
+              "max_ns": 16417.0
+            },
+            "writeback": {
+              "mean_ns": 2.1,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 167.0
+            },
+            "total_hook": {
+              "mean_ns": 710.5,
+              "p50_ns": 375.0,
+              "p95_ns": 459.0,
+              "p99_ns": 8292.0,
+              "max_ns": 1635116.0
+            }
+          },
+          {
+            "row": 5,
+            "steps": 80000,
+            "warmup_ok": 0,
+            "max_motor": 1.0,
+            "max_alt": 2.611147,
+            "guard_alarms": 19408,
+            "guard_trace_hash": "0x7172eefa4d40e4d2",
+            "marshal": {
+              "mean_ns": 61.1,
+              "p50_ns": 42.0,
+              "p95_ns": 84.0,
+              "p99_ns": 84.0,
+              "max_ns": 20893.0
+            },
+            "transport": {
+              "mean_ns": 495.0,
+              "p50_ns": 208.0,
+              "p95_ns": 333.0,
+              "p99_ns": 6309.0,
+              "max_ns": 2346063.0
+            },
+            "fc_compute": {
+              "mean_ns": 3.6,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 39225.0
+            },
+            "guard_l4v6": {
+              "mean_ns": 109.3,
+              "p50_ns": 84.0,
+              "p95_ns": 167.0,
+              "p99_ns": 167.0,
+              "max_ns": 73095.0
+            },
+            "writeback": {
+              "mean_ns": 2.2,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 4000.0
+            },
+            "total_hook": {
+              "mean_ns": 667.7,
+              "p50_ns": 416.0,
+              "p95_ns": 459.0,
+              "p99_ns": 6750.0,
+              "max_ns": 2347354.0
+            }
+          },
+          {
+            "row": 6,
+            "steps": 80000,
+            "warmup_ok": 0,
+            "max_motor": 1.0,
+            "max_alt": 2.611147,
+            "guard_alarms": 19408,
+            "guard_trace_hash": "0x7172eefa4d40e4d2",
+            "marshal": {
+              "mean_ns": 53.9,
+              "p50_ns": 42.0,
+              "p95_ns": 84.0,
+              "p99_ns": 84.0,
+              "max_ns": 151879.0
+            },
+            "transport": {
+              "mean_ns": 520.1,
+              "p50_ns": 208.0,
+              "p95_ns": 333.0,
+              "p99_ns": 5476.0,
+              "max_ns": 4671148.0
+            },
+            "fc_compute": {
+              "mean_ns": 3.0,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 4250.0
+            },
+            "guard_l4v6": {
+              "mean_ns": 111.5,
+              "p50_ns": 125.0,
+              "p95_ns": 167.0,
+              "p99_ns": 167.0,
+              "max_ns": 39185.0
+            },
+            "writeback": {
+              "mean_ns": 2.3,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 6643.0
+            },
+            "total_hook": {
+              "mean_ns": 687.8,
+              "p50_ns": 375.0,
+              "p95_ns": 459.0,
+              "p99_ns": 5833.0,
+              "max_ns": 4672732.0
+            }
+          },
+          {
+            "row": 7,
+            "steps": 80000,
+            "warmup_ok": 0,
+            "max_motor": 1.0,
+            "max_alt": 2.611147,
+            "guard_alarms": 19408,
+            "guard_trace_hash": "0x7172eefa4d40e4d2",
+            "marshal": {
+              "mean_ns": 61.2,
+              "p50_ns": 42.0,
+              "p95_ns": 84.0,
+              "p99_ns": 84.0,
+              "max_ns": 15625.0
+            },
+            "transport": {
+              "mean_ns": 499.7,
+              "p50_ns": 208.0,
+              "p95_ns": 333.0,
+              "p99_ns": 6666.0,
+              "max_ns": 1865530.0
+            },
+            "fc_compute": {
+              "mean_ns": 3.1,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 4666.0
+            },
+            "guard_l4v6": {
+              "mean_ns": 107.9,
+              "p50_ns": 84.0,
+              "p95_ns": 167.0,
+              "p99_ns": 167.0,
+              "max_ns": 109553.0
+            },
+            "writeback": {
+              "mean_ns": 2.1,
+              "p50_ns": 0.0,
+              "p95_ns": 41.0,
+              "p99_ns": 42.0,
+              "max_ns": 333.0
+            },
+            "total_hook": {
+              "mean_ns": 671.0,
+              "p50_ns": 416.0,
+              "p95_ns": 459.0,
+              "p99_ns": 7018.0,
+              "max_ns": 1867197.0
+            }
+          }
+        ]
+      },
+      "aggregate_drone_hz": 467668.6
+    }
+  ]
+}

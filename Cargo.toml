@@ -1,0 +1,19 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/lockstep-core",
+    "crates/lockstep-hook",
+    "crates/lockstep-fc-worker",
+    "crates/lockstep-bbl",
+    "crates/msp-hitl",
+]
+
+[workspace.package]
+edition = "2024"
+version = "1.0.0"
+license = "MIT"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

@@ -1,0 +1,11 @@
+[package]
+name = "lockstep-hook"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+lockstep-core = { path = "../lockstep-core" }
+libc = "0.2"
