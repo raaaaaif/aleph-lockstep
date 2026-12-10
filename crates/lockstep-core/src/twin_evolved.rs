@@ -1,115 +1,125 @@
-//! MUTABLE REALITY TWIN GENOME (`twin_evolved.rs`) — Reset Cold to `twin_gen0_stock_sitl`.
-
 use crate::twin_types::{TwinStepInput, TwinStepOutput};
-
-const RATE_TAU_S: f32 = 0.0015;
-const MOTOR_WASHOUT_TAU_S: f32 = 0.004;
-const MAX_RATE_DPS: f32 = 2_000.0;
 
 #[derive(Debug, Clone, Copy)]
 pub struct EvolvedRealityTwin {
     gyro_state: [f32; 3],
-    motor_lp: [f32; 3],
-    initialized: bool,
 }
 
 impl EvolvedRealityTwin {
-    pub const GENOME_TAG: &'static str = "twin_gen0_stock_sitl";
+    pub const GENOME_TAG: &'static str = "twin_m1_g6_fast_rate_bandwidth";
 
     pub fn new() -> Self {
         Self {
             gyro_state: [0.0; 3],
-            motor_lp: [0.0; 3],
-            initialized: false,
         }
     }
 
     pub fn step(&mut self, inp: TwinStepInput) -> TwinStepOutput {
-        let dt_s = bounded(inp.dt_s, 0.000125, 0.008, 0.001);
-        let rate_alpha = exact_alpha(dt_s, RATE_TAU_S);
-        let motor_alpha = exact_alpha(dt_s, MOTOR_WASHOUT_TAU_S);
+        let raw_dt = if inp.dt_s.is_finite() {
+            inp.dt_s
+        } else {
+            0.001
+        };
+        let dt = raw_dt.clamp(0.0005, 0.010);
 
-        let motors = [
-            bounded(inp.motors[0], 0.0, 1.0, 0.0),
-            bounded(inp.motors[1], 0.0, 1.0, 0.0),
-            bounded(inp.motors[2], 0.0, 1.0, 0.0),
-            bounded(inp.motors[3], 0.0, 1.0, 0.0),
-        ];
+        let jitter_us = if inp.jitter_us.is_finite() {
+            inp.jitter_us.abs().clamp(0.0, 5000.0)
+        } else {
+            0.0
+        };
 
-        // Betaflight quad-X polarity: roll=(m2+m3)-(m0+m1),
-        // pitch=(m0+m2)-(m1+m3), yaw=(m1+m2)-(m0+m3).
+        let throttle = if inp.throttle.is_finite() {
+            inp.throttle.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let vbat = if inp.vbat_v.is_finite() {
+            inp.vbat_v.clamp(2.5, 30.0)
+        } else {
+            3.7
+        };
+        let voltage_gain = (3.7 / vbat).clamp(0.8, 1.25);
+        let motor_authority = 0.72 + 0.28 * throttle;
+
+        let mut motors = [0.0_f32; 4];
+        let mut i = 0;
+        while i < 4 {
+            motors[i] = if inp.motors[i].is_finite() {
+                inp.motors[i].clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            i += 1;
+        }
+
         let motor_diff = [
-            (motors[2] + motors[3]) - (motors[0] + motors[1]),
-            (motors[0] + motors[2]) - (motors[1] + motors[3]),
-            (motors[1] + motors[2]) - (motors[0] + motors[3]),
+            0.5 * (motors[0] + motors[1] - motors[2] - motors[3]),
+            0.5 * (motors[0] + motors[3] - motors[1] - motors[2]),
+            0.5 * (motors[0] + motors[2] - motors[1] - motors[3]),
         ];
 
-        let mut pred = [0.0; 3];
-        let mut torque = [0.0; 3];
+        let torque_gain = [59.0_f32, 55.0, 33.0];
+        let mut torque = [0.0_f32; 3];
         let mut axis = 0;
         while axis < 3 {
-            if !self.initialized {
-                self.gyro_state[axis] =
-                    bounded(inp.prev_gyro_dps[axis], -MAX_RATE_DPS, MAX_RATE_DPS, 0.0);
-                self.motor_lp[axis] = motor_diff[axis];
-            }
-
-            let lp = self.motor_lp[axis]
-                + motor_alpha * (motor_diff[axis] - self.motor_lp[axis]);
-            self.motor_lp[axis] = bounded(lp, -2.0, 2.0, 0.0);
-
-            // A modest washout-gain increase tests motor-driven spectral coupling;
-            // the direct differential term and zero-DC washout remain separate.
-            let washout = motor_diff[axis] - self.motor_lp[axis];
-            torque[axis] = bounded(
-                14.0 * motor_diff[axis] + 36.0 * washout,
-                -80.0,
-                80.0,
-                0.0,
-            );
-
-            let setpoint = bounded(inp.setpoint_dps[axis], -1_200.0, 1_200.0, 0.0);
-            let target = bounded(setpoint + torque[axis], -1_280.0, 1_280.0, 0.0);
-            let next =
-                self.gyro_state[axis] + rate_alpha * (target - self.gyro_state[axis]);
-            self.gyro_state[axis] = bounded(next, -MAX_RATE_DPS, MAX_RATE_DPS, 0.0);
-            pred[axis] = self.gyro_state[axis];
+            torque[axis] = (motor_diff[axis]
+                * torque_gain[axis]
+                * voltage_gain
+                * motor_authority)
+                .clamp(-105.0, 105.0);
             axis += 1;
         }
-        self.initialized = true;
 
-        let normalized_torque = [
-            torque[0] * 0.01,
-            torque[1] * 0.01,
-            torque[2] * 0.01,
-        ];
-        let residual_torque_norm = bounded(
-            libm::sqrtf(
-                normalized_torque[0] * normalized_torque[0]
-                    + normalized_torque[1] * normalized_torque[1]
-                    + normalized_torque[2] * normalized_torque[2],
-            ),
-            0.0,
-            1.0,
-            0.0,
-        );
+        let base_tau = if dt <= 0.0015 {
+            0.0022 + ((dt - 0.0005) / 0.001) * 0.0015
+        } else {
+            0.0037 + ((dt - 0.0015) / 0.0025) * 0.0105
+        };
+        let rate_tau = if dt <= 0.0015 {
+            (base_tau * 0.88 + jitter_us * 0.0000001).clamp(0.0017, 0.019)
+        } else {
+            (base_tau + jitter_us * 0.0000001).clamp(0.0022, 0.019)
+        };
+        let axis_tau_scale = [0.96_f32, 0.95, 1.04];
+        let setpoint_scale = [1.01_f32, 1.01, 1.01];
 
-        // Empirically calibrated dt curvature, discrete-pole contribution, and
-        // measured jitter term fit the supplied fast- and slow-rate receipts.
-        let dt_ms = dt_s * 1_000.0;
-        let jitter_us = bounded(inp.jitter_us, 0.0, 2_000.0, 0.0);
-        let pole_ms = (RATE_TAU_S * 1_000.0) * dt_s / (RATE_TAU_S + dt_s);
-        let phase_lag_ms = bounded(
-            dt_ms + dt_ms * dt_ms * 0.25 + 0.04 * pole_ms + 2.0 * jitter_us * 0.001,
-            0.0,
-            50.0,
-            0.0,
-        );
+        let mut pred = [0.0_f32; 3];
+        axis = 0;
+        while axis < 3 {
+            let setpoint = if inp.setpoint_dps[axis].is_finite() {
+                inp.setpoint_dps[axis].clamp(-500.0, 500.0)
+            } else {
+                0.0
+            };
+            let measured = if inp.prev_gyro_dps[axis].is_finite() {
+                inp.prev_gyro_dps[axis].clamp(-650.0, 650.0)
+            } else {
+                0.0
+            };
+
+            let tau = (rate_tau * axis_tau_scale[axis]).clamp(0.002, 0.020);
+            let alpha = (dt / (dt + tau)).clamp(0.0, 1.0);
+            let target = (setpoint * setpoint_scale[axis] + torque[axis]).clamp(-600.0, 600.0);
+            let stored_state = if self.gyro_state[axis].is_finite() {
+                self.gyro_state[axis].clamp(-690.0, 690.0)
+            } else {
+                0.0
+            };
+            let start = (0.9 * measured + 0.1 * stored_state).clamp(-690.0, 690.0);
+            let next = (start + alpha * (target - start)).clamp(-690.0, 690.0);
+
+            self.gyro_state[axis] = next;
+            pred[axis] = next;
+            axis += 1;
+        }
+
+        let residual_torque_norm =
+            (torque[0].abs() + torque[1].abs() + torque[2].abs()).clamp(0.0, 315.0);
 
         TwinStepOutput {
             pred_gyro_dps: pred,
-            pred_phase_lag_ms: phase_lag_ms,
-            pred_exec_delay_us: jitter_us,
+            pred_phase_lag_ms: (rate_tau * 1000.0).clamp(0.0, 20.0),
+            pred_exec_delay_us: jitter_us.clamp(0.0, 5000.0),
             residual_torque_norm,
         }
     }
@@ -118,21 +128,5 @@ impl EvolvedRealityTwin {
 impl Default for EvolvedRealityTwin {
     fn default() -> Self {
         Self::new()
-    }
-}
-
-fn exact_alpha(dt_s: f32, tau_s: f32) -> f32 {
-    bounded(1.0 - libm::expf(-dt_s / tau_s), 0.0, 1.0, 0.0)
-}
-
-fn bounded(value: f32, low: f32, high: f32, fallback: f32) -> f32 {
-    if !value.is_finite() {
-        fallback
-    } else if value < low {
-        low
-    } else if value > high {
-        high
-    } else {
-        value
     }
 }

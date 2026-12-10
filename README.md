@@ -60,7 +60,7 @@ To answer Daniel's Discord prompt on comparing real quadcopters against simulati
 | Blind Sealed (`fpvpidlab_03`, `04`) | 34.38 deg/s | 39.95 deg/s | 13.93 deg/s | -65.1% | -68.9% | 10.38 -> 8.73 dB |
 | Blind Sealed `fpvpidlab_04` Detail | 23.15 deg/s | 23.17 deg/s | 10.56 deg/s | -54.4% | -63.1% | r = [0.996, 0.966, 0.998] |
 
-Repeating Blind Sealed `bf_2026_fpvpidlab_04` twice across `84,795` live 8 kHz ticks produced `0.0 deg/s` max sample difference.
+Repeating Blind Sealed `bf_2026_fpvpidlab_04` twice across `84,795` live 8 kHz ticks produced `0.0 deg/s` max sample difference. On Blind Sealed `bf_2026_fpvpidlab_03`, normalized slice Pearson lag drops `28.0 -> 18.5 ms` against `5.0 ms` real lag; `.bbl` header inspection attributes the remaining `13.5 ms` cyber-layer roll lag during its `573 deg/s` reversal (`-228 -> +345 deg/s`) to the pilot's tuned freestyle feedforward (`ff_weight=120/125/120`, `1,080 deg/s` rates) versus stock un-tuned SITL `betaflight_eeprom.bin`.
 
 2. Betaflight MSP v1/v2 POSIX PTY HITL (`crates/msp-hitl`, `evidence/hitl_protocol_audit.json`): executed `1,000` 4-frame control cycles (`2,000` MSP v1 XOR frames + `2,001` MSP v2 CRC8-DVB-S2 `0xD5` frames) across raw `cfmakeraw` `openpty` serial descriptors with `0` CRC/framing errors, `p50=27.50 µs`, `p95=64.21 µs`.
 3. Live stock `elodin-db v0.22.0` Impeller2 TCP stall audit (`evidence/hitl_protocol_audit.json`): evaluates Daniel Driscoll's Dec 8, 2026 upstream commit `8acd386` (`libs/db/src/vtable_stream.rs`, `RealTimeStage::next` -> `next_latest`). While `8acd386` fixes server-side wakeups, a stalled TCP subscriber still buffers stale Impeller2 packets in kernel `SO_RCVBUF`. Under a 500 ms stall, `stock_fifo` hit `503.953 ms` peak post-stall AoI (`1,151` stale frames over 10 ms), while `drain_latest` cut peak AoI to `1.048 ms` (`480.9x` reduction, `516` stale frames skipped, `0` stale processed).
@@ -70,43 +70,45 @@ Repeating Blind Sealed `bf_2026_fpvpidlab_04` twice across `84,795` live 8 kHz t
 
 ![Native Apple Metal Elodin 3D Overlay](docs/media/elodin_native_3d_overlay.png)
 
-## 5. Immutable Ring-0 TCB and Dual-Axis Strict-Ville RSI
+## 5. Immutable Ring-0 TCB and Zero-Spoiler Dual-Axis Strict-Ville RSI
 
-All recursive self-improvement campaigns ran under an immutable Ring-0 Trusted Computing Base (`tcb/`, SHA-256 `bc5553ab479c5efc93a464a021f473e405624624d6c793e576e9d82228ba650c`, tamper seal verified identical start == end) using `19` live `gpt-6-luna` calls (`$0.0490` total spend across both axes). All 3 hypotheses are certified inside one unified SGM Confirm-Then-Halve Spending (CTHS) ledger (`alpha_global=0.05`, `alpha_spent=0.04375 <= 0.05`) enforcing pure anytime-valid Ville's inequality (`E >= 1/alpha_j`, zero permutation fallback).
+All recursive self-improvement campaigns ran under an immutable Ring-0 Trusted Computing Base (`tcb/`, SHA-256 `6227fd7dec8669c2fb6f686ff9b455515af093a8b6d792a25446ee0d1090153e`, tamper seal verified identical start == end) using `19` live `gpt-6-luna` calls (`$0.0480` total spend across both axes: `6` calls / `$0.0226` on Axis A, `13` calls / `$0.0254` on Axis B). All 3 hypotheses are certified inside one peek-free unified SGM Confirm-Then-Halve Spending (CTHS) ledger (`alpha_global=0.05`, `alpha_spent=0.04375 <= 0.05`) enforcing pure anytime-valid Ville's inequality (`E >= 1/alpha_j`, zero permutation fallback).
 
-### Axis A: 32-Drone ARM64 NEON SIMD Assembly-Forensic RSI (`crates/lockstep-simd`)
+### Axis A: 32-Drone ARM64 NEON SIMD Assembly-Forensic RSI in Live Elodin (`crates/lockstep-simd` + `lockstep-hook`)
 
-A 32-drone 6-DoF batch sensor/physics/marshal kernel (`7,936 B/tick`, `15,872,000` bytes verified `0-bit` IEEE-754 exact across `2,000` ticks) is evolved with live `otool -tV` ARM64 disassembly forensics fed back on every candidate (`scripts/run_axis_a_simd_rsi.py`, `evidence/axis_a_neon_simd_rsi.json`):
+A 32-drone 6-DoF batch sensor/physics/marshal kernel (`7,936 B/tick`, `15,872,000` bytes verified `0-bit` IEEE-754 exact across `2,000` ticks) is evolved with live `otool -tV` ARM64 disassembly forensics fed back on every candidate (`scripts/run_axis_a_simd_rsi.py`, `evidence/axis_a_neon_simd_rsi.json`), then wired directly into a live 32-drone Elodin `pre_commit` simulation (`aleph_batch32_ref_step` vs `aleph_batch32_neon_step`, `bench/bench_live_32drone_neon.py`, `evidence/live_32drone_neon_elodin.json`):
 
 - Adversarial negative control 1 (ISA baro lapse `12.0 -> 12.000001`): rejected at tick `0`, drone `0`, byte `136` (`0x48` vs `0xba`).
 - Adversarial negative control 2 (ARM64 fused FMA 1-ULP drift on `GRAVITY_MPS2`): rejected at tick `0`, drone `3`, byte `32` (`0x7c` vs `0x7d`, 1 LSB).
-- Champion (`simd_gen1_neon_pair_exact`): paired 2-wide ARM64 NEON (`vsqrtq_f64`, `vdivq_f64`, `vmulq_f64`, `vaddq_f64`, `vsubq_f64`, `vcvt_f64_f32`, 128-bit `str q5` RC tail, `#![no_std]` portable fallback for Cortex-M7 and WASM32). Real `otool -tV` disassembly shows Scalar FP instructions drop `79 -> 0` (`100%` eliminated), 128-bit NEON SIMD instructions rise `22 (12.9%) -> 156 (67.5%)`, NEON ALU rises `12 -> 119` (`9.9x`), `0 B` stack frame, and 4x64 MiB UMA batch latency drops `267.56 -> 187.33 ns` (`1.428x`, `-30.0%`).
+- Champion (`simd_gen1_neon_pair_exact`): paired 2-wide ARM64 NEON (`vsqrtq_f64`, `vdivq_f64`, `vmulq_f64`, `vaddq_f64`, `vsubq_f64`, `vcvt_f64_f32`, 128-bit `str q5` RC tail, `#![no_std]` portable fallback for Cortex-M7 and WASM32). Real `otool -tV` disassembly shows Scalar FP instructions drop `79 -> 0` (`100%` eliminated), 128-bit NEON SIMD instructions rise `22 (12.9%) -> 156 (67.5%)`, NEON ALU rises `12 -> 119` (`9.9x`), `0 B` stack frame, and standalone 4x64 MiB UMA batch latency drops `267.56 -> 187.33 ns` (`1.428x`, `-30.0%`).
+- Live 32-drone Elodin `pre_commit` execution (`evidence/live_32drone_neon_elodin.json`): across `4,000 x 32 = 128,000` live Elodin drone-ticks (`33,280,000` raw witness bytes, `max_alt = 3.9720 m`), `aleph_batch32_ref_step` and `aleph_batch32_neon_step` produce the identical 256-bit BLAKE3 witness root `e539392dc15812e18ddbd8cab30aa902295a7ffeb4a45057a58c07e9b73d9537` (`0` mismatches; offline NEON replay `6.31M` drone-Hz). Across `12` isolated paired interleaved trials under `4x64 MiB` UMA contention (`8,000` ticks = `256,000` drone-ticks/trial), live Elodin kernel latency drops `337.9 -> 254.8 ns` (`1.326x`, `-24.6%`, `12/12` wins, exact sign-flip `p = 0.000244`), total hook time drops `2,309.9 -> 2,187.1 ns` (`1.056x`, `10/12` wins, `p = 0.000977`), reaching `291,315` aggregate drone-Hz (`36.4x` RT).
 - Unified CTHS Hypothesis 1 (`alpha_1=0.025`, threshold `40.0`, `N=24` paired UMA trials): `E_1 = 23,315.32 >= 40.0`, `p = 0.0001`, `t = 11.505`, `strict_ville_pass = True`.
 
-### Axis B: Matched-Budget Metacognitive Sim-to-Real RSI (`twin_evolved.rs` + `meta_improver/`)
+### Axis B: Zero-Spoiler Pure-Waveform Metacognitive RSI (`twin_evolved.rs` + `meta_improver/`)
 
-All twin rollouts run strictly free-running (zero teacher forcing inside Rust `aleph_twin_eval_batch`) and must pass a pure synthetic Ring-0 Multi-Rate BIBO step-reversal gate across `dt = 0.5, 1.0, 2.5, 4.0, 8.0 ms` (which rejects explicit-Euler blowup without touching any flight data). Both arms start cold from `gen_000` with matched budget `K=6` on `N=28` non-overlapping Dev quarter windows (7 flights x 4 quarters):
+The Ring-0 scorer (`reality/twin_eval_lib.py`) evaluates strictly free-running `pred_gyro_dps[t]` only (`reality_score = 0.55*s_phys + 0.25*s_spec + 0.20*s_cyber`, with `0%` weight on self-reported lag scalars and `0%` weight on jitter passthrough; `jitter_us` is strictly causal previous-tick lag). Loop 2 (`meta_sys` in `scripts/run_dual_axis_rsi.py`) receives zero physics recipes, zero motor equations, and zero lag hints, seeing only the Ring-0 objective, `TwinStepInput`/`TwinStepOutput` schema (identical to `Meta v0`), and raw signed Dev receipts. Both arms start cold from `gen_000` with matched budget `K=6` under the synthetic Multi-Rate BIBO gate (`dt = 0.5..8.0 ms`):
 
-| Arm / Candidate | Dev Mean (7 BBL) | Dev PSD Gap | Dev Lag Err | Blind Sealed 6 BBL | Blind Sealed RMSE | Blind Sealed Leica | L5 OOD 2.5x Jitter |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `gen_000` (Stock SITL) | 0.5110 | 33.54 dB | 7.43 ms | 0.4016 | 43.4 deg/s | 0.4832 | 0.4773 |
-| Fixed `Meta v0` (`K=6` cold) | 0.6846 | 19.82 dB | 2.71 ms | 0.6415 | 23.1 deg/s | 0.5825 | 0.7279 |
-| Self-Mod `Meta v1` (`K=6` cold) | 0.7464 | 10.52 dB | 1.55 ms | 0.7156 | 18.4 deg/s | 0.5963 | 0.7892 |
+| Arm / Candidate (Pure-Waveform Score) | Dev Mean (7 BBL) | Dev RMSE / PSD / Lag | Blind Sealed 6 BBL | Sealed RMSE / PSD / Lag | Blind Sealed Leica | L5 OOD 2.5x Jitter |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `gen_000` (Stock SITL) | 0.4363 | 14.87 / 33.5 dB / 10.63 ms | 0.3212 | 43.39 / 31.1 dB / 11.46 ms | 0.3999 | 0.4110 |
+| Fixed `Meta v0` (`K=6` cold, 6/6 accepts) | 0.6127 | 11.06 / 19.8 dB / 3.24 ms | 0.5396 | 30.40 / 18.8 dB / 2.26 ms | 0.5420 | 0.6585 |
+| Self-Mod `Meta v1` (`K=6` cold, zero-spoiler) | 0.6721 | 10.82 / 16.3 dB / 0.89 ms | 0.5897 | 29.79 / 16.0 dB / 0.84 ms | 0.4665 | 0.7036 |
 
-Certification and single-shot Blind Sealed generalization (`evidence/dual_axis_rsi_campaign.json`, `evidence/sealed_reality_eval.json`, `evidence/l5_ood_eval.json`):
+Certification, independent flight-cluster tests, and single-shot Blind Sealed generalization (`evidence/dual_axis_rsi_campaign.json`, `evidence/sealed_reality_eval.json`, `evidence/l5_ood_eval.json`):
 
-- Unified CTHS Hypothesis 2 (`Meta v1 > gen_000`, `alpha_2=0.0125`, threshold `80.0`, `N=28` Dev windows): `E_2 = 23,586.29 >= 80.0`, `delta = +0.2264`, `p = 0.0001`, `strict_ville_pass = True`.
-- Unified CTHS Hypothesis 3 (`Self-Mod Meta v1 > Fixed Meta v0`, `alpha_3=0.00625`, threshold `160.0`, `N=28` Dev windows): `E_3 = 331.30 >= 160.0`, `delta = +0.0548`, `p = 0.0001`, `strict_ville_pass = True`.
-- What Loop-2 discovered: rewriting `meta_improver/diagnose.py` and `propose_patch.py` from raw Dev per-flight telemetry moved the agent to a `48 B` unconditionally BIBO-stable exact-exponential `#![no_std]` twin (`tau_rate = 1.5 ms`, `tau_washout = 4.0 ms`) coupling Betaflight quad-X differential motor torque plus zero-DC high-pass washout (`14 * motor_diff + 36 * washout`), `dt`-curvature phase lag, and exact `jitter_us` execution timing (`W1 = 0.0 µs`).
-- Single-shot Blind Sealed transfer: all `6/6` unseen physical quadcopters plus unseen Swiss UZH-FPV Leica 45-degree improved (`fpvpidlab_03 +0.301`, `fpvpidlab_04 +0.336`, `issue15742_bmi423 3,185 Hz +0.448`, `martian2_sd_gap +0.231`, `issue15816_fc_freeze_01 +0.114`, `issue10792_roll_sp_jump +0.454`, Leica `+0.113`). Blind Sealed 24-window e-values hit `E_vs_gen0 = 28,309.5` and `E_vs_Meta_v0 = 632.2`, with `HARNESS-SHIFT` preservation passing on both Blind Sealed (`retention = 1.334x >= 0.70`) and L5 OOD (`retention = 1.325x >= 0.65`).
+- Unified Peek-Free CTHS Hypothesis 2 (`Meta v1 > gen_000`, `alpha_2=0.0125`, threshold `80.0`, `N=28` Dev windows): `E_2 = 33,753.92 >= 80.0`, `delta = +0.2224`, `p = 0.0001`, `strict_ville_pass = True`.
+- Unified Peek-Free CTHS Hypothesis 3 (`Self-Mod Meta v1 > Fixed Meta v0`, `alpha_3=0.00625`, threshold `160.0`, `N=28` Dev windows): `E_3 = 409.40 >= 160.0`, `delta = +0.0539`, `p = 0.0001`, `strict_ville_pass = True`.
+- Independent physical flight-level cluster statistics (eliminating within-flight window autocorrelation): `Meta v1` beats `Meta v0` on `7/7` Dev flights (`exact sign-flip p = 0.007812`), `6/6` Blind Sealed flights (`exact sign-flip p = 0.015625`), and `13/13` combined independent real quadcopters (`exact sign-flip p = 0.000122`, exact binomial `p = 2^-13 = 0.000122`), improving all 3 waveform layers (`s_phys`, `s_spec`, `s_cyber`) simultaneously on both Dev and Blind Sealed.
+- Autonomous zero-spoiler discovery: with zero physics hints in `meta_sys`, Loop 2 rewrote `diagnose.py` (`5.6 KB`) to compute weighted-loss attribution plus signed PSD/lag bias, identified motor-differential torque excitation as an unexploited schema cue, and evolved `twin_m1_g6_fast_rate_bandwidth` (`32 B` DTCM, unconditionally stable implicit `alpha = dt / (dt + tau)` with `dt`-adaptive bandwidth, per-axis inertia scaling `[0.96, 0.95, 1.04]`, and throttle/voltage-modulated quad-X motor-differential torque).
+- Single-shot Blind Sealed transfer and honest boundary finding: all `6/6` unseen real quadcopters beat both `gen_000` and `Meta v0` (`E_vs_gen0 = 36,713.9`, `E_vs_Meta_v0 = 96.02`), passing `HARNESS-SHIFT` on both Blind Sealed (`retention = 1.139x >= 0.70`) and L5 OOD (`0.7036` vs `Meta v0 0.6585`, `retention = 1.241x >= 0.65`). On unseen Swiss UZH-FPV Leica (`uzh_indoor_45_2`, which carries no real motor channels and `>500 deg/s` yaw spins), `Meta v1` still beats `gen_000` (`0.3999 -> 0.4665`) while trailing `Meta v0` (`0.5420`) because `Meta v1` clamped setpoint at `500 deg/s` and relies on motor differential telemetry absent from optical-flow Leica logs.
 
 ### 3-Kernel Cross-Silicon Parity and Formal Verification
 
 | Target Silicon | `Meta v1` Twin FNV-1a | `l4v6_001` FNV-1a | `lockstep-simd` 32D FNV-1a | Footprint / Checks |
 | --- | --- | --- | --- | --- |
-| Apple M5 Pro (`aarch64` native) | `0xb50c59797f9b4464` | `0x356b22ea45b7fda8` | `0x3ecb677e099ccfc1` | Reference native execution |
-| STM32H747 Cortex-M7 (Unicorn ELF) | `0xb50c59797f9b4464` | `0x356b22ea45b7fda8` | `0x3ecb677e099ccfc1` | `32,880 / 49,152 B` Flash, `48 / 2,048 B` DTCM, `0` panics, `25.1 µs` `l4v6` WCET |
-| Browser WASM32 (`lockstep_wasm.wasm`) | `0xb50c59797f9b4464` | `0x356b22ea45b7fda8` | `0x3ecb677e099ccfc1` | `29,780 B` binary, verified live in headless Chrome DOM |
+| Apple M5 Pro (`aarch64` native) | `0x468205b364337b72` | `0x356b22ea45b7fda8` | `0x3ecb677e099ccfc1` | Reference native execution |
+| STM32H747 Cortex-M7 (Unicorn ELF) | `0x468205b364337b72` | `0x356b22ea45b7fda8` | `0x3ecb677e099ccfc1` | `33,256 / 49,152 B` Flash, `32 / 2,048 B` DTCM, `0` panics, `25.0 µs` `l4v6` WCET |
+| Browser WASM32 (`lockstep_wasm.wasm`) | `0x468205b364337b72` | `0x356b22ea45b7fda8` | `0x3ecb677e099ccfc1` | `29,638 B` binary, verified live in headless Chrome DOM |
 | Jetson Orin NX (`aarch64-linux-gnu`) | compiles clean | compiles clean | compiles clean | `cargo check --target aarch64-unknown-linux-gnu` PASS |
 | Z3 5.5.0 Formal SMT | 5/5 UNSAT | 5/5 UNSAT | 5/5 UNSAT | SHM 128 B disjointness, wire bounds, clamp bounds, SGM FWER, BIBO contraction |
 

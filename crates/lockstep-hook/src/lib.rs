@@ -1308,3 +1308,313 @@ pub unsafe extern "C" fn aleph_bench_batch_kernel_uma(
     }
     0
 }
+
+// --- Live 32-Drone Elodin NativeStepHook (Reference Scalar vs. Evolved ARM64 NEON SIMD) ---
+
+struct Batch32Scratch {
+    inp: [lockstep_simd::BatchDroneIn; lockstep_simd::BATCH_DRONES],
+    out: [lockstep_simd::BatchDroneOut; lockstep_simd::BATCH_DRONES],
+    ticks: u64,
+    max_alt: f64,
+    max_thrust_n: f64,
+    gather_ns: PhaseSamples,
+    kernel_ns: PhaseSamples,
+    scatter_ns: PhaseSamples,
+    total_hook_ns: PhaseSamples,
+}
+
+struct Batch32HookState {
+    use_evolved: bool,
+    dt_s: f64,
+    warmup_skip_metrics: u64,
+    freq_hz: u64,
+    stats_path: Option<PathBuf>,
+    cols: [usize; 6],
+    fdm_ch: Option<usize>,
+    rc_ch: Option<usize>,
+    motors_ch: Option<usize>,
+    reply_ch: Option<usize>,
+    replaying: bool,
+    scratch: UnsafeCell<Batch32Scratch>,
+}
+
+// Sound when invoked with `workers=1` (`row_start == 0 && row_end == 32`), checked at runtime in `step`.
+unsafe impl Sync for Batch32HookState {}
+
+impl Batch32HookState {
+    fn init(step: &ElodinStep, use_evolved: bool) -> Result<Self, String> {
+        if step.abi_version != ABI_VERSION {
+            return Err(format!("ABI mismatch: {}", step.abi_version));
+        }
+        if step.rows as usize != lockstep_simd::BATCH_DRONES {
+            return Err(format!(
+                "batch32 hook requires exactly {} drone rows, got {}",
+                lockstep_simd::BATCH_DRONES,
+                step.rows
+            ));
+        }
+        let columns =
+            unsafe { std::slice::from_raw_parts(step.columns, step.column_count as usize) };
+        let mut cols = [0usize; 6];
+        for (dst, (name, bytes)) in cols.iter_mut().zip(FIELDS) {
+            *dst = find_col(columns, name, bytes)?
+                .ok_or_else(|| format!("missing batch column {name:?}"))?;
+        }
+        let fdm_ch = find_col(columns, "betaflight.fdm", FDM_SIZE)?;
+        let rc_ch = find_col(columns, "betaflight.rc", RC_SIZE)?;
+        let motors_ch = find_col(columns, "betaflight.motors", 32)?;
+        let reply_ch = find_col(columns, "betaflight.servo_reply", SERVO_SIZE)?;
+        let replaying = reply_ch.is_some_and(|idx| columns[idx].writable == 0);
+
+        let dt_s: f64 = env_or("ALEPH_LS_DT_S", 1.0f64 / 8000.0)?;
+        let warmup_skip_metrics: u64 = env_or("ALEPH_LS_SKIP_METRICS_TICKS", 500u64)?;
+        let stats_path = std::env::var("ALEPH_LS_STATS_JSON")
+            .ok()
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from);
+        let cap = 16_384;
+        Ok(Self {
+            use_evolved,
+            dt_s,
+            warmup_skip_metrics,
+            freq_hz: hw_freq_hz(),
+            stats_path,
+            cols,
+            fdm_ch,
+            rc_ch,
+            motors_ch,
+            reply_ch,
+            replaying,
+            scratch: UnsafeCell::new(Batch32Scratch {
+                inp: [lockstep_simd::BatchDroneIn::zeroed(); lockstep_simd::BATCH_DRONES],
+                out: [lockstep_simd::BatchDroneOut::zeroed(); lockstep_simd::BATCH_DRONES],
+                ticks: 0,
+                max_alt: 0.0,
+                max_thrust_n: 0.0,
+                gather_ns: PhaseSamples::with_capacity(cap),
+                kernel_ns: PhaseSamples::with_capacity(cap),
+                scatter_ns: PhaseSamples::with_capacity(cap),
+                total_hook_ns: PhaseSamples::with_capacity(cap),
+            }),
+        })
+    }
+
+    fn step(&self, step: &ElodinStep) -> Result<(), String> {
+        if step.row_start != 0 || step.row_end as usize != lockstep_simd::BATCH_DRONES {
+            return Err(format!(
+                "batch32 hook requires workers=1 (row range 0..{}, got {}..{})",
+                lockstep_simd::BATCH_DRONES,
+                step.row_start,
+                step.row_end
+            ));
+        }
+        let columns =
+            unsafe { std::slice::from_raw_parts(step.columns, step.column_count as usize) };
+        let col_slice = |ci: usize, row: usize| -> &mut [u8] {
+            let c = &columns[ci];
+            let rb = c.row_bytes as usize;
+            unsafe { std::slice::from_raw_parts_mut(c.data.add(row * rb), rb) }
+        };
+
+        let sc = unsafe { &mut *self.scratch.get() };
+        let sim_t = (step.tick as f64) * self.dt_s;
+        let record_phase = step.tick >= self.warmup_skip_metrics;
+        let t_entry = hw_ticks();
+
+        // 1. Gather 32 live Elodin drone rows from SoA columns into aligned BatchDroneIn[32]
+        for d in 0..lockstep_simd::BATCH_DRONES {
+            let accel = read_f64_arr::<3>(col_slice(self.cols[0], d));
+            let gyro = read_f64_arr::<3>(col_slice(self.cols[1], d));
+            let world_pos = read_f64_arr::<7>(col_slice(self.cols[2], d));
+            let world_vel = read_f64_arr::<6>(col_slice(self.cols[3], d));
+            let rc6 = read_u16_arr::<6>(col_slice(self.cols[4], d));
+
+            let mut servo_raw = [0u8; SERVO_SIZE];
+            if self.replaying {
+                if let Some(ch) = self.reply_ch {
+                    servo_raw.copy_from_slice(col_slice(ch, d));
+                }
+            } else {
+                // Deterministic hover + rate-damping 4-motor command so all 32 Elodin drones climb & hold cleanly.
+                let target_alt = 2.0 + 0.15 * (d as f64);
+                let alt_err = target_alt - world_pos[6];
+                let vz = world_vel[5];
+                let base = (0.36 + 0.08 * alt_err - 0.05 * vz).clamp(0.05, 0.92);
+                let dr = (-0.015 * gyro[0]).clamp(-0.08, 0.08);
+                let dp = (-0.015 * gyro[1]).clamp(-0.08, 0.08);
+                let dy = (-0.010 * gyro[2]).clamp(-0.08, 0.08);
+                let m = [
+                    (base - dr - dp + dy).clamp(0.0, 1.0) as f32,
+                    (base - dr + dp - dy).clamp(0.0, 1.0) as f32,
+                    (base + dr - dp - dy).clamp(0.0, 1.0) as f32,
+                    (base + dr + dp + dy).clamp(0.0, 1.0) as f32,
+                ];
+                for i in 0..4 {
+                    servo_raw[i * 4..(i + 1) * 4].copy_from_slice(&m[i].to_le_bytes());
+                }
+                if let Some(ch) = self.reply_ch {
+                    col_slice(ch, d).copy_from_slice(&servo_raw);
+                }
+            }
+
+            sc.inp[d] = lockstep_simd::BatchDroneIn {
+                timestamp_s: sim_t,
+                accel_lin: accel,
+                gyro_flu: gyro,
+                world_pos,
+                world_vel,
+                rc6,
+                servo_raw,
+            };
+        }
+        let t_after_gather = hw_ticks();
+
+        // 2. Execute the exact Ring-0 Reference Scalar OR Axis-A Evolved ARM64 NEON 32-drone kernel
+        unsafe {
+            if self.use_evolved {
+                aleph_batch_kernel_evolved_entry(sc.inp.as_ptr(), sc.out.as_mut_ptr());
+            } else {
+                aleph_batch_kernel_ref_entry(sc.inp.as_ptr(), sc.out.as_mut_ptr());
+            }
+        }
+        let t_after_kernel = hw_ticks();
+
+        // 3. Scatter 32 drone outputs back into Elodin columns + DeterminismTrace witness channels
+        let next_rc = scripted_rc(sim_t, false);
+        for d in 0..lockstep_simd::BATCH_DRONES {
+            let out_d = &sc.out[d];
+            if let Some(ch) = self.fdm_ch {
+                col_slice(ch, d).copy_from_slice(&out_d.fdm);
+            }
+            if let Some(ch) = self.rc_ch {
+                col_slice(ch, d).copy_from_slice(&out_d.rc);
+            }
+            write_f64_arr(out_d.motors, col_slice(self.cols[5], d));
+            if let Some(ch) = self.motors_ch {
+                write_f64_arr(out_d.motors, col_slice(ch, d));
+            }
+            write_u16_arr(next_rc, col_slice(self.cols[4], d));
+
+            let alt = sc.inp[d].world_pos[6];
+            if alt.is_finite() && alt > sc.max_alt {
+                sc.max_alt = alt;
+            }
+            for &th in &out_d.thrust_n {
+                if th.is_finite() && th > sc.max_thrust_n {
+                    sc.max_thrust_n = th;
+                }
+            }
+        }
+        sc.ticks += 1;
+        let t_end = hw_ticks();
+
+        if record_phase {
+            sc.gather_ns
+                .push_ns(ticks_to_ns(t_after_gather.wrapping_sub(t_entry), self.freq_hz));
+            sc.kernel_ns
+                .push_ns(ticks_to_ns(t_after_kernel.wrapping_sub(t_after_gather), self.freq_hz));
+            sc.scatter_ns
+                .push_ns(ticks_to_ns(t_end.wrapping_sub(t_after_kernel), self.freq_hz));
+            sc.total_hook_ns
+                .push_ns(ticks_to_ns(t_end.wrapping_sub(t_entry), self.freq_hz));
+        }
+        Ok(())
+    }
+
+    fn dump_json(&self) {
+        let Some(path) = &self.stats_path else {
+            return;
+        };
+        let sc = unsafe { &*self.scratch.get() };
+        let fmt_p = |name: &str, p: &PhaseSamples| {
+            let (mean, p50, p95, p99, max) = p.summary();
+            format!(
+                "\"{name}\":{{\"mean_ns\":{mean:.1},\"p50_ns\":{p50:.1},\"p95_ns\":{p95:.1},\"p99_ns\":{p99:.1},\"max_ns\":{max:.1}}}"
+            )
+        };
+        let body = format!(
+            "{{\"mode\":\"{}\",\"kernel_tag\":\"{}\",\"n_drones\":{},\"cntfrq_hz\":{},\"ticks\":{},\"max_alt\":{:.6},\"max_thrust_n\":{:.6},{},{},{},{}}}\n",
+            if self.use_evolved { "evolved_arm64_neon" } else { "reference_scalar" },
+            if self.use_evolved { lockstep_simd::BATCH_KERNEL_TAG } else { "reference_scalar" },
+            lockstep_simd::BATCH_DRONES,
+            self.freq_hz,
+            sc.ticks,
+            sc.max_alt,
+            sc.max_thrust_n,
+            fmt_p("gather", &sc.gather_ns),
+            fmt_p("kernel", &sc.kernel_ns),
+            fmt_p("scatter", &sc.scatter_ns),
+            fmt_p("total_hook", &sc.total_hook_ns),
+        );
+        if let Some(p) = path.parent() {
+            let _ = fs::create_dir_all(p);
+        }
+        let _ = fs::write(path, body);
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn aleph_batch32_ref_step_init(
+    step: *const ElodinStep,
+    state: *mut *mut c_void,
+) -> i32 {
+    let s = unsafe { &*step };
+    match Batch32HookState::init(s, false) {
+        Ok(st) => {
+            unsafe { *state = Box::into_raw(Box::new(st)).cast() };
+            0
+        }
+        Err(e) => fail(s, &e),
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn aleph_batch32_ref_step(step: *const ElodinStep) -> i32 {
+    let s = unsafe { &*step };
+    let st = unsafe { &*s.state.cast::<Batch32HookState>() };
+    match st.step(s) {
+        Ok(()) => 0,
+        Err(e) => fail(s, &e),
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn aleph_batch32_ref_step_destroy(state: *mut c_void) {
+    if !state.is_null() {
+        let st = unsafe { Box::from_raw(state.cast::<Batch32HookState>()) };
+        st.dump_json();
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn aleph_batch32_neon_step_init(
+    step: *const ElodinStep,
+    state: *mut *mut c_void,
+) -> i32 {
+    let s = unsafe { &*step };
+    match Batch32HookState::init(s, true) {
+        Ok(st) => {
+            unsafe { *state = Box::into_raw(Box::new(st)).cast() };
+            0
+        }
+        Err(e) => fail(s, &e),
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn aleph_batch32_neon_step(step: *const ElodinStep) -> i32 {
+    let s = unsafe { &*step };
+    let st = unsafe { &*s.state.cast::<Batch32HookState>() };
+    match st.step(s) {
+        Ok(()) => 0,
+        Err(e) => fail(s, &e),
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn aleph_batch32_neon_step_destroy(state: *mut c_void) {
+    if !state.is_null() {
+        let st = unsafe { Box::from_raw(state.cast::<Batch32HookState>()) };
+        st.dump_json();
+    }
+}

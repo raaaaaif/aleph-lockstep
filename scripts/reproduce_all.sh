@@ -31,7 +31,7 @@ from tcb.silicon_gate import run_full_silicon_gate
 
 res = run_full_silicon_gate(tag="repro_gate2", include_z3=True, include_m7=True, check_bibo=True)
 assert res["ok"], f"Silicon gate failed: {res}"
-assert res["arm64_twin_hash"] == "0xb50c59797f9b4464", res["arm64_twin_hash"]
+assert res["arm64_twin_hash"] == "0x468205b364337b72", res["arm64_twin_hash"]
 assert res["arm64_l4v6_hash"] == "0x356b22ea45b7fda8", res["arm64_l4v6_hash"]
 assert res["arm64_simd_hash"] == "0x3ecb677e099ccfc1", res["arm64_simd_hash"]
 assert res["multi_rate_bibo"]["ok"] is True
@@ -82,7 +82,7 @@ try:
          f"http://127.0.0.1:{port}/index.html?tab=rsi"],
         text=True, stderr=subprocess.DEVNULL,
     )
-    assert "LIVE 3-KERNEL WASM32 == ARM64 == CORTEX-M7 VERIFIED (0xb50c59797f9b4464)" in dom, "Live WASM header mismatch!"
+    assert "LIVE 3-KERNEL WASM32 == ARM64 == CORTEX-M7 VERIFIED (0x468205b364337b72)" in dom, "Live WASM header mismatch!"
     assert "0x356b22ea45b7fda8" in dom, "Live WASM l4v6 digest missing!"
     assert "0x3ecb677e099ccfc1" in dom, "Live WASM simd digest missing!"
     print(f"  Live Chrome 3-Kernel WASM32 == ARM64 == Cortex-M7 DOM PASS (wasm={len(wasm_bytes):,} B, 0 leaks)")
@@ -157,12 +157,29 @@ live_tcb = compute_tcb_sha256()
 rsi = json.loads(pathlib.Path("evidence/dual_axis_rsi_campaign.json").read_text())
 assert rsi["tcb_sha256_start"] == rsi["tcb_sha256_end"] == live_tcb, f"TCB mismatch! live={live_tcb}"
 assert rsi["tcb_tamper_seal_intact"] is True
+assert "zero_selfreport_zero_passthrough" in rsi["scorer_spec"]
+assert "zero_domain_hint_leakage" in rsi["meta_prompt_policy"]
+twin_src = pathlib.Path("crates/lockstep-core/src/twin_evolved.rs").read_text()
+assert 'GENOME_TAG: &\'static str = "twin_gen0_stock_sitl"' not in twin_src, "Stale gen0 GENOME_TAG!"
 
 cths = rsi["axis_b_metacognitive_reality_rsi"]["sgm_cths_ledger"]
 assert cths["fwer_bound_respected"] is True
 assert cths["alpha_spent"] <= cths["alpha_global"]
 assert len(cths["decisions"]) == 3
 assert all(dec["strict_ville_pass"] and dec["certified"] for dec in cths["decisions"])
+
+cl = rsi["axis_b_metacognitive_reality_rsi"]["independent_flight_cluster_stats"]
+assert cl["dev_7_flights_champ_vs_meta_v0"]["wins"] == 7
+assert cl["sealed_6_flights_champ_vs_meta_v0"]["wins"] == 6
+assert cl["all_13_independent_flights_champ_vs_meta_v0"]["wins"] == 13
+assert cl["all_13_independent_flights_champ_vs_meta_v0"]["exact_sign_flip_p"] <= 0.001
+
+l32 = json.loads(pathlib.Path("evidence/live_32drone_neon_elodin.json").read_text())
+assert l32["live_elodin_0bit_parity"]["identical"] is True
+assert l32["live_elodin_0bit_parity"]["neon_offline_replay"]["first_mismatch"] is None
+assert l32["paired_uma_benchmark"]["kernel_wins"] == 12
+assert l32["paired_uma_benchmark"]["kernel_speedup_x"] > 1.25
+assert l32["paired_uma_benchmark"]["kernel_exact_sign_flip_p"] < 0.001
 
 rbf = json.loads(pathlib.Path("evidence/real_bf_shm_roofline.json").read_text())
 assert rbf["elodin_pre_commit_real_bf_128b"]["loaded_4x64m_rt"]["pre_commit_p95_us"] < 15.0
@@ -234,6 +251,7 @@ patterns = [
     "evidence/reality_gap_baseline.json",
     "evidence/live_sitl_reality_closure.json",
     "evidence/axis_a_neon_simd_rsi.json",
+    "evidence/live_32drone_neon_elodin.json",
     "evidence/dual_axis_rsi_campaign.json",
     "evidence/sealed_reality_eval.json",
     "evidence/l5_ood_eval.json",

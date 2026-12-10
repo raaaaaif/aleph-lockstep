@@ -76,13 +76,14 @@ function renderRooflineTab() {
   const pUdp = t3b.unpaced_afap.phase_stats.rows[0];
   const pAot = aotBf.loaded_4x64m_afap;
   const simdCh = DATA.axis_a_simd.champion;
+  const l32 = DATA.live_32drone.paired_uma_benchmark;
   const phases = [
     ["UDP Loopback IPC (p50)", pUdp.transport.p50_ns, 45000, "#df5e4b", `${(pUdp.transport.p50_ns / 1e3).toFixed(1)} us`],
     ["Real BF 128B SHM IPC (p50)", pAot.ipc_roundtrip.p50_ns, 1000, "#3fb5a8", `${pAot.ipc_roundtrip.p50_ns.toFixed(0)} ns`],
     ["Real BF 8 kHz PID+Filter", pAot.fc_compute.p50_ns, 1000, "#e3a038", `${pAot.fc_compute.p50_ns.toFixed(0)} ns`],
     ["Cranelift AOT step.o", pAot.physics_aot.p50_ns, 1000, "#5b9bd5", `${pAot.physics_aot.p50_ns.toFixed(0)} ns`],
     ["Inline l4v6_001 Guard", pAot.guard_l4v6.p50_ns, 1000, "#7cc47f", `${pAot.guard_l4v6.p50_ns.toFixed(0)} ns`],
-    ["32-Drone NEON SIMD Kernel", simdCh.evo_mean_ns, 1000, "#3fb5a8", `${simdCh.evo_mean_ns.toFixed(1)} ns (${simdCh.speedup_x.toFixed(2)}x)`],
+    ["Live 32D Elodin NEON Kernel", l32.kernel_neon_median_ns, 1000, "#3fb5a8", `${l32.kernel_neon_median_ns.toFixed(1)} ns (${l32.kernel_speedup_x.toFixed(2)}x, 12/12)`],
   ];
   el("phase-bars").innerHTML = phases.map(p => {
     const pct = Math.max(3, Math.min(100, (p[1] / p[2]) * 100));
@@ -255,6 +256,7 @@ function renderWitnessTab() {
   ].join("\n");
 
   const ncBaro = axA.negative_controls.baro_1e6_drift;
+  const l32p = DATA.live_32drone.live_elodin_0bit_parity;
   el("witness-shm-box").textContent = [
     `Firmware:       Real Betaflight 2026.6.1 C (patches/betaflight-shm-128b-lockstep.patch)`,
     `Transport:      128-byte cache-line-aligned Wait-Free SHM (512 B/drone slot) + virtual clock`,
@@ -262,10 +264,11 @@ function renderWitnessTab() {
     `Unique Roots:   ${shm.unique_roots} (mismatched_repeats=${shm.mismatched_repeats})`,
     `BLAKE3 Root:    ${shm.root_hash}`,
     ``,
-    `Axis-A 32-Drone NEON SIMD 0-Bit Negative Controls (15,872,000 bytes verified):`,
+    `Live 32-Drone Elodin NEON vs Scalar Reference 0-Bit Parity (${l32p.total_live_drone_ticks.toLocaleString()} live drone-ticks):`,
+    `  BLAKE3 Root:    ${l32p.neon_blake3_root} (identical=${l32p.identical}, max_alt=${l32p.neon_max_alt_m.toFixed(4)} m)`,
+    `  NEON Replay:    ${l32p.neon_offline_replay.bytes_verified.toLocaleString()} B verified, mismatch=${l32p.neon_offline_replay.first_mismatch} (${(l32p.neon_offline_replay.aggregate_drone_hz / 1e6).toFixed(2)}M drone-Hz)`,
     `  NC1 Baro 1e-6:  rejected=${ncBaro.rejected} @ tick=${ncBaro.first_mismatch.tick} drone=${ncBaro.first_mismatch.drone} byte=${ncBaro.first_mismatch.byte} (${ncBaro.first_mismatch.ref_byte} vs ${ncBaro.first_mismatch.cand_byte})`,
-    `  NC2 FMA 1-ULP:  rejected=${ncFma.rejected} @ tick=${ncFma.first_mismatch.tick} drone=${ncFma.first_mismatch.drone} byte=${ncFma.first_mismatch.byte} (${ncFma.first_mismatch.ref_byte} vs ${ncFma.first_mismatch.cand_byte})`,
-    `  NEON Champion:  FNV-1a=${axA.champion.selftest_fnv1a_hex} (0-bit exact, Scalar FP 79->0, NEON 12.9%->67.5%, ${axA.champion.speedup_x}x)`
+    `  NC2 FMA 1-ULP:  rejected=${ncFma.rejected} @ tick=${ncFma.first_mismatch.tick} drone=${ncFma.first_mismatch.drone} byte=${ncFma.first_mismatch.byte} (${ncFma.first_mismatch.ref_byte} vs ${ncFma.first_mismatch.cand_byte})`
   ].join("\n");
 }
 
@@ -307,27 +310,28 @@ function renderWasmStepCanvas(targetDps) {
   plot(evo, "#3fb5a8", 2.2);
 
   ctx.font = "11px monospace";
-  ctx.fillStyle = "#3fb5a8"; ctx.fillText("Live WASM Meta v1 Champion (1.5ms Exact-Exp)", pad + 8, 16);
-  ctx.fillStyle = "#df5e4b"; ctx.fillText("Live WASM gen_000 (20ms Stock)", pad + 335, 16);
+  ctx.fillStyle = "#3fb5a8"; ctx.fillText("Live WASM Meta v1 Champion (Zero-Spoiler 32 B)", pad + 8, 16);
+  ctx.fillStyle = "#df5e4b"; ctx.fillText("Live WASM gen_000 (20ms Stock)", pad + 350, 16);
   ctx.fillStyle = "#9c9a90"; ctx.fillText("Step Time (0..120 ms @ 1 kHz)", W / 2 - 90, H - 8);
 }
 
 function renderRsiTab(wasmParity) {
   const rsi = DATA.rsi;
   const axA = DATA.axis_a_simd;
+  const l32 = DATA.live_32drone.paired_uma_benchmark;
   const axB = rsi.axis_b_metacognitive_reality_rsi;
   const sil = rsi.champion_silicon_gate;
   const sea = DATA.sealed;
-  const l5 = DATA.l5;
   const cths = axB.sgm_cths_ledger;
+  const cl = axB.independent_flight_cluster_stats;
   const totalUsd = axA.api_spend.spent_usd + rsi.api_spend.spent_usd;
   const totalCalls = axA.api_spend.calls + rsi.api_spend.calls;
 
   renderKPIs("kpi-rsi", [
-    { label: "Unified 3-Hyp Strict Ville CTHS", val: `3/3 PASS (${cths.alpha_spent.toFixed(5)})`, sub: `E1=${cths.decisions[0].e_value.toFixed(0)} | E2=${cths.decisions[1].e_value.toFixed(0)} | E3=${cths.decisions[2].e_value.toFixed(1)} (0 fallback)`, cls: "sage" },
-    { label: "Axis-A 32-Drone NEON SIMD", val: `${axA.champion.speedup_x.toFixed(2)}x (-${axA.champion.latency_reduction_pct.toFixed(1)}%)`, sub: `Scalar FP 79->0 | NEON 12.9%->67.5% | 15.87 MB 0-bit exact`, cls: "teal" },
-    { label: "Blind Sealed 6 BBL & HARNESS-SHIFT", val: `${sea.sealed_6_bbl.meta_evolved_champion.mean_reality_score.toFixed(4)} (${sea.harness_shift_sealed.retention_ratio.toFixed(2)}x)`, sub: `6/6 BBL + Leica gain | RMSE 43.4->18.4 deg/s | E_vs_M0=${sea.sealed_6_bbl.paired_evalue_champ_vs_m0_24seg.e_value.toFixed(1)}`, cls: "amber" },
-    { label: "Total Spend · 3-Kernel Silicon", val: `$${totalUsd.toFixed(4)} · ${sil.twin_struct_bytes} B`, sub: `${totalCalls} gpt-6-luna calls | M7 Flash ${(sil.cortex_m7.flash_text_rodata_bytes / 1024).toFixed(1)} KiB | Z3 5/5`, cls: "sage" }
+    { label: "Peek-Free Strict Ville & Clusters", val: `3/3 PASS · 13/13 > M0`, sub: `E1=${cths.decisions[0].e_value.toFixed(0)} | E2=${cths.decisions[1].e_value.toFixed(0)} | E3=${cths.decisions[2].e_value.toFixed(1)} | 13/13 p=${cl.all_13_independent_flights_champ_vs_meta_v0.exact_sign_flip_p}`, cls: "sage" },
+    { label: "Live 32D Elodin NEON SIMD", val: `${l32.kernel_speedup_x.toFixed(2)}x (${l32.kernel_wins}/12)`, sub: `Live Elodin p=${l32.kernel_exact_sign_flip_p} | FFI UMA ${axA.champion.speedup_x.toFixed(2)}x | Scalar FP 79->0`, cls: "teal" },
+    { label: "Blind Sealed 6 BBL (Pure Waveform)", val: `${sea.sealed_6_bbl.meta_evolved_champion.mean_reality_score.toFixed(4)} (${sea.harness_shift_sealed.retention_ratio.toFixed(2)}x)`, sub: `6/6 > Meta v0 | RMSE ${sea.sealed_6_bbl.gen_000.mean_rmse_3axis_dps.toFixed(1)}->${sea.sealed_6_bbl.meta_evolved_champion.mean_rmse_3axis_dps.toFixed(1)} deg/s | E_vs_M0=${sea.sealed_6_bbl.paired_evalue_champ_vs_m0_24seg.e_value.toFixed(1)}`, cls: "amber" },
+    { label: "Zero-Spoiler Spend · 3-Kernel Silicon", val: `$${totalUsd.toFixed(4)} · ${sil.twin_struct_bytes} B`, sub: `${totalCalls} gpt-6-luna calls | M7 Flash ${(sil.cortex_m7.flash_text_rodata_bytes / 1024).toFixed(1)} KiB | Z3 5/5`, cls: "sage" }
   ]);
 
   el("tbl-cths").innerHTML = `
@@ -347,11 +351,12 @@ function renderRsiTab(wasmParity) {
   const rAsm = axA.champion.ref_asm, eAsm = axA.champion.evo_asm;
   el("z3-tcb-box").textContent = [
     `Ring-0 TCB SHA-256:  ${rsi.tcb_sha256_start}`,
-    `Tamper Seal Intact:  ${rsi.tcb_tamper_seal_intact} (start == end)`,
+    `Tamper Seal Intact:  ${rsi.tcb_tamper_seal_intact} (start == end) | Zero-spoiler pure-waveform scorer`,
+    `Flight Clusters:     Dev 7/7 (p=${cl.dev_7_flights_champ_vs_meta_v0.exact_sign_flip_p}) + Sealed 6/6 (p=${cl.sealed_6_flights_champ_vs_meta_v0.exact_sign_flip_p}) = 13/13 > Meta v0 (p=${cl.all_13_independent_flights_champ_vs_meta_v0.exact_sign_flip_p})`,
     `Multi-Rate BIBO:     ${sil.multi_rate_bibo.ok ? "PASS (0.5, 1.0, 2.5, 4.0, 8.0 ms step reversals)" : "FAIL"}`,
     `Z3 5.5.0 Formal SMT: ${z3.proved_unsat_count}/${z3.total_theorems} UNSAT`,
     ...Object.entries(z3.theorems).map(([k, v]) => `  - ${k}: ${v.toUpperCase()}`),
-    `ARM64 otool -tV:     Scalar FP ${rAsm.scalar_fp_insns} -> ${eAsm.scalar_fp_insns} | NEON ${rAsm.neon_simd_insns} (${rAsm.neon_pct}%) -> ${eAsm.neon_simd_insns} (${eAsm.neon_pct}%) | Stack 0 B`,
+    `ARM64 otool -tV:     Scalar FP ${rAsm.scalar_fp_insns} -> ${eAsm.scalar_fp_insns} | NEON ${rAsm.neon_simd_insns} (${rAsm.neon_pct}%) -> ${eAsm.neon_simd_insns} (${eAsm.neon_pct}%) | Live 32D Elodin ${l32.kernel_speedup_x.toFixed(3)}x (12/12)`,
     `Orin NX Cross-Check: aarch64-unknown-linux-gnu = ${sil.orin_nx.ok ? "PASS" : "FAIL"}`
   ].join("\n");
 

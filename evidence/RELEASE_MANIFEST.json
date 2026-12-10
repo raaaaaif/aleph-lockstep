@@ -1,8 +1,8 @@
 {
   "project": "aleph-lockstep",
-  "generated_utc": "2026-12-10T01:16:06Z",
+  "generated_utc": "2026-12-10T04:33:33Z",
   "release_visibility": "local_only_unpushed",
-  "ring0_tcb_sha256": "bc5553ab479c5efc93a464a021f473e405624624d6c793e576e9d82228ba650c",
+  "ring0_tcb_sha256": "6227fd7dec8669c2fb6f686ff9b455515af093a8b6d792a25446ee0d1090153e",
   "cross_silicon_digests": {
     "twin_meta_v1_fnv1a": "0xb50c59797f9b4464",
     "l4v6_001_fnv1a": "0x356b22ea45b7fda8",
@@ -13,12 +13,12 @@
   "gates_total": 9,
   "artifacts": {
     "README.md": {
-      "bytes": 16962,
-      "sha256": "f1de36aacf8f254653c63058536611d60ef00abe6f381001c5b87973d2fca7a1"
+      "bytes": 19598,
+      "sha256": "22f0073df9dbab5c340a4c5fa29017a92048020f00705c7b608bca0cea5f23dd"
     },
     "DESIGN.md": {
-      "bytes": 11657,
-      "sha256": "d817b4ba8a47ddac4c82da9beb7364c7b8791d79c5de278ed96d0b3d78cc54a6"
+      "bytes": 12480,
+      "sha256": "06ca8ad62f1e0d617377267a251606e393f0fd4f494072143d490bb16fe5325d"
     },
     "PR_DESCRIPTION.md": {
       "bytes": 4848,
@@ -53,68 +53,72 @@
       "sha256": "6dde1cf1979296f71f37745fc3bf9ddc5781ac9fab2a5f0601547375f7c82056"
     },
     "evidence/reality_gap_baseline.json": {
-      "bytes": 25471,
-      "sha256": "71e5d193c1622099f719614a7bfefeef3e949dba84bcb024d93a99b83f8782ab"
+      "bytes": 26103,
+      "sha256": "64d37de34c47c4c737b88c3f24830d9aad32e240722b0c898ab13fa8e457e505"
     },
     "evidence/live_sitl_reality_closure.json": {
-      "bytes": 71441,
-      "sha256": "82c15ea89026f463ba36a830ef664ff4f71fb57d995cfe2baeaef52cdfd2e816"
+      "bytes": 71875,
+      "sha256": "991a6d1e6af9af2a2cc2de9801729329500ba65fce228a9d9d90e4c310d2cf7b"
     },
     "evidence/axis_a_neon_simd_rsi.json": {
       "bytes": 14128,
       "sha256": "01dc529862a6a709433d0485b23e6e6f46e5d91eb37bca2e0ddcc82ff99c6213"
     },
+    "evidence/live_32drone_neon_elodin.json": {
+      "bytes": 8339,
+      "sha256": "832205dc8282a4eda72d042ddc09a642f8445709ba0c7f00bf41a27d1e89f481"
+    },
     "evidence/dual_axis_rsi_campaign.json": {
-      "bytes": 35371,
-      "sha256": "d41de2a48414c54494bb171fdbaa46f6b4786648eff6897f293b2b259a76e80a"
+      "bytes": 38592,
+      "sha256": "91fa438d7968556069ba0634da5277e797c11b5b2543f859bd1bd1c5772fe1bb"
     },
     "evidence/sealed_reality_eval.json": {
-      "bytes": 18430,
-      "sha256": "fc53cae0b715204b91ef371caf5b23e9103bc2c83e2190d6a1c9185e601aa14a"
+      "bytes": 22048,
+      "sha256": "734cdecc47e7026f874e88344d0ee7d1f16f172854a4571dcd535f93ab354f6e"
     },
     "evidence/l5_ood_eval.json": {
-      "bytes": 792,
-      "sha256": "2567a0f9d62b1e5d54ef83c7d3c3d866e14662c96bbfb389f135a37f46d58860"
+      "bytes": 791,
+      "sha256": "d2c985eef745b5e16126dfebb51a325dbf1688480241e5584ba2e3a10f61ec9b"
     },
     "docs/media/bench_8khz_roofline.png": {
       "bytes": 391505,
       "sha256": "5cc14e16afc87901d64a3c19254b586f10711b8631ecdd1987fead98333753c5"
     },
     "docs/media/bench_witness_and_reality.png": {
-      "bytes": 489726,
-      "sha256": "13a9ba5da1e9aa49eb15e7ec16c35660762ef75ba44163e9c0b347abd8cfbc1b"
+      "bytes": 494203,
+      "sha256": "eadf8677dbc2c333b9a6cb3aac301ca822818ecb66af1f97db4c3e9066ef46c8"
     },
     "docs/media/bench_dual_rsi_silicon.png": {
-      "bytes": 395285,
-      "sha256": "2ba7b9bd3d5005dcc7c6643cd43c615495714189dc3da02c87f70243a5138fce"
+      "bytes": 410751,
+      "sha256": "8fde3ebb79dce0a9c23f445f586ed67e98fca09eee1e7e958faf6dbb4f407a2e"
     },
     "docs/media/elodin_native_3d_overlay.png": {
-      "bytes": 805336,
-      "sha256": "8b67c42ebb3a87fe4ac999acced8b28f369230a438e465f1ad93b9c87f6b24ba"
+      "bytes": 808963,
+      "sha256": "42f53ebcebfdfb0bdcfab4e5e98181e7955f7e8b2d50910263b0bb92bbe92318"
     },
     "observatory/dashboard/index.html": {
       "bytes": 8017,
-      "sha256": "60ddc74e83ca8e487c9a3eea9c623665d4ea25adad6f061aac73c35e4e5ee900"
+      "sha256": "36430fc3ea03cd64a1705fff0136f55c91756b22374379dcdae1bdeb46ec7954"
     },
     "observatory/dashboard/style.css": {
       "bytes": 6311,
       "sha256": "fa7e747712261c7236f4dc14f1ea120734763a16d1acba52be4021f0c3f5ec95"
     },
     "observatory/dashboard/app.js": {
-      "bytes": 28939,
-      "sha256": "1ba909b26b5c0a7c5bb21b99d6ee713e33540dec5fbdd9fa528a5a52d02b8e01"
+      "bytes": 29956,
+      "sha256": "aca827534c3f8b4a598bb62c53442a1935b882d681b8f8d2fbe6b8a0fe702209"
     },
     "observatory/dashboard/data.json": {
-      "bytes": 274433,
-      "sha256": "006a2012cb994175690ff24b79fa1d7526590f03230951226fb4cd6cb200a091"
+      "bytes": 291657,
+      "sha256": "e3eb99add44fa274f6a450f5d2d94dd4df2dcb158c81c5c7ec87865e493a3f30"
     },
     "observatory/dashboard/lockstep_wasm.wasm": {
-      "bytes": 29780,
-      "sha256": "b43c3629e3c3821b300667770e15750de534c93804b198ec063c3f1c4ffc83d9"
+      "bytes": 29638,
+      "sha256": "7ca128c416643b9391405bc79e92d93fa612c33d691ca714d5ef0d2a70c2858c"
     },
     "crates/lockstep-m7-elf/target/thumbv7em-none-eabihf/release/lockstep_m7.elf": {
-      "bytes": 279608,
-      "sha256": "0be12e21ef8e197bf84a2d25237f3cb828d92aceb7062e30a2a7b781f2e3e537"
+      "bytes": 279324,
+      "sha256": "bfdd1bccf85e3b510bfc2e421c9ef0cdaf609e45c655bb0f8c08cdcdd70962d9"
     }
   }
 }

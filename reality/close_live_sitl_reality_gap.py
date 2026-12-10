@@ -441,6 +441,13 @@ def main() -> None:
             "inertia_diagonal_kg_m2": {"stock": [0.0025, 0.0025, 0.0040], "calibrated": [0.0022, 0.0022, 0.0030]},
             "rate_inverse_formula": "u = sign(sp) * (-70 + sqrt(4900 + 2400*|sp|)) / 1200 (exact Betaflight Actual rates)",
         },
+        "phase_lag_estimator": "normalized_slice_pearson_r_ge_0_25",
+        "residual_cyber_attribution": (
+            "fpvpidlab_01..03 logs use tuned freestyle ff_weight=120/125/120 with 1080 deg/s Actual rates "
+            "while SITL uses stock betaflight_eeprom.bin; during fpvpidlab_03's 573 deg/s roll snap "
+            "(-228 -> +345 deg/s), stock SITL feedforward leaves a 13.5 ms cyber-layer roll lag "
+            "even after plant calibration cuts total RMSE by 62.1% (45.60 -> 17.29 deg/s)."
+        ),
         "dev_summary": agg(dev_ids),
         "blind_sealed_summary": agg(sea_ids),
         "determinism_repeat_proof": det_proof,

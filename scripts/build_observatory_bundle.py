@@ -44,6 +44,7 @@ def main() -> None:
         "live_closure": "live_sitl_reality_closure.json",
         "foundry": "foundry_precommit_audit.json",
         "axis_a_simd": "axis_a_neon_simd_rsi.json",
+        "live_32drone": "live_32drone_neon_elodin.json",
         "rsi": "dual_axis_rsi_campaign.json",
         "sealed": "sealed_reality_eval.json",
         "l5": "l5_ood_eval.json",

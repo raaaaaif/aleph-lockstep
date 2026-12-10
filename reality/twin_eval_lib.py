@@ -67,47 +67,61 @@ def load_hook_cdll(dylib_path: pathlib.Path) -> ctypes.CDLL:
 def estimate_phase_lag_ms(
     cmd: np.ndarray, resp: np.ndarray, sample_hz: float, max_lag_ms: float = 40.0
 ) -> float:
-    """Cross-correlation phase lag in milliseconds between command and gyro response."""
+    """Normalized slice Pearson cross-correlation phase lag (ms) between command and gyro response."""
     if len(cmd) < 64 or sample_hz <= 10.0:
         return 0.0
-    x = cmd.astype(np.float64) - np.mean(cmd)
-    y = resp.astype(np.float64) - np.mean(resp)
-    sx = np.std(x)
-    sy = np.std(y)
-    if sx < 1e-3 or sy < 1e-3:
+    x = cmd.astype(np.float64)
+    y = resp.astype(np.float64)
+    if float(np.std(x)) < 1.0 or float(np.std(y)) < 1.0:
         return 0.0
     max_shift = max(1, min(int(round(max_lag_ms * 1e-3 * sample_hz)), len(x) // 4))
     best_lag = 0
-    best_corr = -1e18
+    best_r = -1e18
     for lag in range(0, max_shift + 1):
-        c = float(np.dot(x[: len(x) - lag], y[lag:])) / max(len(x) - lag, 1)
-        if c > best_corr:
-            best_corr = c
+        xs = x[: len(x) - lag]
+        ys = y[lag:]
+        xm = xs - np.mean(xs)
+        ym = ys - np.mean(ys)
+        den = float(np.linalg.norm(xm) * np.linalg.norm(ym))
+        r = float(np.dot(xm, ym) / den) if den > 1e-9 else 0.0
+        if r > best_r:
+            best_r = r
             best_lag = lag
+    if best_r < 0.25:
+        return 0.0
     return round(1000.0 * best_lag / sample_hz, 3)
 
 
-def spectral_psd_gap_db(real_g: np.ndarray, pred_g: np.ndarray, sample_hz: float) -> float:
-    """Log-spectral power gap (dB) over mid/high dynamic band (15 Hz .. min(250 Hz, 0.45*Fs))."""
+def spectral_psd_stats_db(
+    real_g: np.ndarray, pred_g: np.ndarray, sample_hz: float
+) -> tuple[float, float]:
+    """Return (rmse_gap_db, signed_bias_db = mean(pred_db - real_db)) over 15..min(250 Hz, 0.45*Fs)."""
     n = min(len(real_g), len(pred_g))
     if n < 256 or sample_hz < 60.0:
-        return 0.0
-    # Average across roll & pitch where propwash and frame dynamics live
+        return 0.0, 0.0
     gaps: list[float] = []
+    biases: list[float] = []
     win = np.hanning(n)
     freqs = np.fft.rfftfreq(n, d=1.0 / sample_hz)
     hi_hz = min(250.0, 0.45 * sample_hz)
     mask = (freqs >= 15.0) & (freqs <= hi_hz)
     if not np.any(mask):
-        return 0.0
+        return 0.0, 0.0
     for ax in (0, 1):
         pr = np.abs(np.fft.rfft((real_g[:n, ax] - np.mean(real_g[:n, ax])) * win)) ** 2
         pp = np.abs(np.fft.rfft((pred_g[:n, ax] - np.mean(pred_g[:n, ax])) * win)) ** 2
-        # Band-binned log PSD RMSE in dB
         db_r = 10.0 * np.log10(pr[mask] + 1e-3)
         db_p = 10.0 * np.log10(pp[mask] + 1e-3)
-        gaps.append(float(np.sqrt(np.mean((db_r - db_p) ** 2))))
-    return round(float(np.mean(gaps)), 3)
+        diff = db_p - db_r
+        gaps.append(float(np.sqrt(np.mean(diff ** 2))))
+        biases.append(float(np.mean(diff)))
+    return round(float(np.mean(gaps)), 3), round(float(np.mean(biases)), 3)
+
+
+def spectral_psd_gap_db(real_g: np.ndarray, pred_g: np.ndarray, sample_hz: float) -> float:
+    """Log-spectral power gap (dB) over mid/high dynamic band (15 Hz .. min(250 Hz, 0.45*Fs))."""
+    gap_db, _ = spectral_psd_stats_db(real_g, pred_g, sample_hz)
+    return gap_db
 
 
 def evaluate_flight_npz(
@@ -159,7 +173,8 @@ def evaluate_flight_npz(
             in_arr[i].prev_gyro_dps[1] = float(gyro_dps[0, 1])
             in_arr[i].prev_gyro_dps[2] = float(gyro_dps[0, 2])
         in_arr[i].vbat_v = 15.2
-        in_arr[i].jitter_us = float(jitter_us[i])
+        # Strictly causal lagged jitter (prev tick only) to forbid same-tick identity passthrough
+        in_arr[i].jitter_us = float(jitter_us[i - 1]) if i > 0 else 0.0
 
     fn = lib.aleph_twin_eval_baseline_batch if use_baseline else lib.aleph_twin_eval_batch
     trace_hash = int(fn(in_arr, out_arr, n))
@@ -187,7 +202,8 @@ def evaluate_flight_npz(
     signal_rms = float(np.sqrt(np.mean(real_g[sl] ** 2))) + 15.0
     nrmse = rmse_3axis / signal_rms
 
-    # Layer 2: Cyber control-loop phase lag (real vs predicted on roll + pitch)
+    # Layer 2: Cyber control-loop phase lag — 100% measured from the dynamic predicted gyro waveform
+    # (ZERO credit for self-reported `pred_phase_lag_ms`; eliminates scalar self-report gaming!)
     real_lag_roll = estimate_phase_lag_ms(sp_g[sl, 0], real_g[sl, 0], sample_hz)
     real_lag_pitch = estimate_phase_lag_ms(sp_g[sl, 1], real_g[sl, 1], sample_hz)
     pred_lag_roll = estimate_phase_lag_ms(sp_g[sl, 0], pred_gyro[sl, 0], sample_hz)
@@ -195,27 +211,26 @@ def evaluate_flight_npz(
     real_lag_ms = 0.5 * (real_lag_roll + real_lag_pitch)
     twin_dyn_lag_ms = 0.5 * (pred_lag_roll + pred_lag_pitch)
     reported_lag_ms = float(np.mean(pred_lag[sl]))
-    # Both dynamic output lag AND explicit reported lag must match real hardware phase lag
-    phase_lag_err_ms = 0.65 * abs(twin_dyn_lag_ms - real_lag_ms) + 0.35 * abs(reported_lag_ms - real_lag_ms)
+    lag_signed_err_ms = twin_dyn_lag_ms - real_lag_ms
+    phase_lag_err_ms = abs(lag_signed_err_ms)
 
-    # Layer 1b: Spectral propwash/resonance PSD gap (dB)
-    psd_gap_db = spectral_psd_gap_db(real_g[sl], pred_gyro[sl], sample_hz)
+    # Layer 1b: Spectral propwash/resonance PSD gap & signed power bias (dB)
+    psd_gap_db, psd_signed_bias_db = spectral_psd_stats_db(real_g[sl], pred_gyro[sl], sample_hz)
 
-    # Layer 3: Execution timing jitter Wasserstein-1 (us)
+    # Layer 3 diagnostic (unweighted): 1-step-ahead causal execution jitter MAE (us)
     real_jitter_w1 = float(np.mean(jitter_us[sl]))
     pred_exec_mean = float(np.mean(pred_exec[sl]))
     exec_w1_err_us = float(np.mean(np.abs(pred_exec[sl] - np.clip(jitter_us[sl], 0.0, 2000.0))))
 
-    # Composite bounded Reality Fidelity Score in [0, 1] (higher = closer to real physical drone):
-    # - 50% Physical 3-axis open-rollout tracking fidelity (exp(-nrmse / 0.55))
-    # - 20% High-frequency spectral PSD fidelity (exp(-psd_gap_db / 18.0))
-    # - 20% Cyber command-to-gyro phase-lag fidelity (exp(-phase_lag_err_ms / 8.0))
-    # - 10% Execution STM32 timing-jitter fidelity (exp(-exec_w1_err_us / (real_jitter_w1 + 10.0)))
+    # Pure Free-Running Waveform Reality Fidelity Score in [0, 1] (ZERO scalar self-report / ZERO passthrough):
+    # - 55% Physical 3-axis open-rollout tracking fidelity (exp(-nrmse / 0.55))
+    # - 25% High-frequency spectral PSD fidelity (exp(-psd_gap_db / 18.0))
+    # - 20% Dynamic waveform command-to-gyro phase-lag fidelity (exp(-phase_lag_err_ms / 8.0))
     s_phys = math.exp(-nrmse / 0.55)
     s_spec = math.exp(-psd_gap_db / 18.0)
     s_cyber = math.exp(-phase_lag_err_ms / 8.0)
-    s_exec = math.exp(-exec_w1_err_us / (real_jitter_w1 + 10.0))
-    reality_score = 0.50 * s_phys + 0.20 * s_spec + 0.20 * s_cyber + 0.10 * s_exec
+    s_exec_diag = math.exp(-exec_w1_err_us / (real_jitter_w1 + 10.0))
+    reality_score = 0.55 * s_phys + 0.25 * s_spec + 0.20 * s_cyber
 
     return {
         "ticks": n,
@@ -227,8 +242,10 @@ def evaluate_flight_npz(
         "rmse_yaw_dps": round(rmse_yaw, 3),
         "nrmse": round(nrmse, 4),
         "psd_gap_db": round(psd_gap_db, 3),
+        "psd_signed_bias_db": round(psd_signed_bias_db, 3),
         "real_phase_lag_ms": round(real_lag_ms, 3),
         "twin_dyn_lag_ms": round(twin_dyn_lag_ms, 3),
+        "lag_signed_err_ms": round(lag_signed_err_ms, 3),
         "reported_lag_ms": round(reported_lag_ms, 3),
         "phase_lag_err_ms": round(phase_lag_err_ms, 3),
         "real_jitter_w1_us": round(real_jitter_w1, 3),
@@ -237,7 +254,7 @@ def evaluate_flight_npz(
         "s_phys": round(s_phys, 4),
         "s_spec": round(s_spec, 4),
         "s_cyber": round(s_cyber, 4),
-        "s_exec": round(s_exec, 4),
+        "s_exec_diag": round(s_exec_diag, 4),
         "reality_score": round(reality_score, 4),
         "trace_hash": f"0x{trace_hash:016x}",
     }

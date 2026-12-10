@@ -1,4 +1,4 @@
-// Auto-generated from observatory/schematic.py
+// Auto-generated from Users/raaifbokhari/.gemini/antigravity/scratch/aleph-lockstep/observatory/schematic.py
 coordinate frame=ENU
 hsplit {
     viewport name="Real Quadcopter (Teal) vs. Stock SITL (Coral) vs. Meta v1 Twin (Amber)" fov=48.0 pos="real_quad.world_pos + (0,0,0,0, -3.2,-3.2,2.1)" look_at=real_quad.world_pos show_grid=#true active=#true share=0.6

@@ -21,7 +21,9 @@ from __future__ import annotations
 import ast
 import hashlib
 import importlib
+import itertools
 import json
+import math
 import pathlib
 import re
 import sys
@@ -80,15 +82,15 @@ pub struct TwinStepInput {
     pub motors: [f32; 4],        // normalized Betaflight quad-X motors [m0, m1, m2, m3] in [0.0, 1.0]
     pub prev_gyro_dps: [f32; 3], // free-running previous predicted gyro [roll, pitch, yaw] in deg/s
     pub vbat_v: f32,             // battery voltage proxy (V)
-    pub jitter_us: f32,          // measured loop-period timing jitter excess (microseconds)
+    pub jitter_us: f32,          // causal previous-tick loop-period timing jitter (microseconds)
 }
 
 #[repr(C)]
 pub struct TwinStepOutput {
     pub pred_gyro_dps: [f32; 3],    // predicted body angular rate [roll, pitch, yaw] in deg/s
-    pub pred_phase_lag_ms: f32,     // predicted effective actuator + transport phase lag (ms)
-    pub pred_exec_delay_us: f32,    // predicted loop-period execution jitter contribution (us)
-    pub residual_torque_norm: f32,  // predicted aerodynamic/propwash torque residual norm
+    pub pred_phase_lag_ms: f32,     // diagnostic only (0% score weight)
+    pub pred_exec_delay_us: f32,    // diagnostic only (0% score weight)
+    pub residual_torque_norm: f32,  // diagnostic only (0% score weight)
 }
 """
 
@@ -167,6 +169,34 @@ def _build_quarter_segments(cache_dir: pathlib.Path, ids: list[str]) -> list[pat
     return out
 
 
+def exact_flight_cluster_test(a: list[float], b: list[float]) -> dict[str, Any]:
+    """Exact one-sided paired sign-flip permutation test + exact binomial sign test
+    across independent physical flights (zero within-flight window correlation)."""
+    assert len(a) == len(b) and len(a) >= 1
+    n = len(a)
+    deltas = [x - y for x, y in zip(a, b)]
+    obs = sum(deltas) / n
+    wins = sum(1 for d in deltas if d > 0.0)
+    ties = sum(1 for d in deltas if abs(d) <= 1e-12)
+    ge = 0
+    total = 1 << n
+    for bits in itertools.product((-1.0, 1.0), repeat=n):
+        m = sum(s * d for s, d in zip(bits, deltas)) / n
+        if m >= obs - 1e-12:
+            ge += 1
+    perm_p = ge / total
+    # Exact one-sided binomial sign test P(Bin(n, 0.5) >= wins)
+    binom_p = sum(math.comb(n, k) for k in range(wins, n + 1)) / float(1 << n)
+    return {
+        "n_independent_flights": n,
+        "wins": wins,
+        "ties": ties,
+        "mean_delta": round(obs, 4),
+        "exact_sign_flip_p": round(perm_p, 6),
+        "exact_binomial_sign_p": round(binom_p, 6),
+    }
+
+
 def eval_corpus(
     dylib_path: pathlib.Path,
     cache_dir: pathlib.Path,
@@ -177,6 +207,7 @@ def eval_corpus(
     lib = load_hook_cdll(dylib_path)
     flights: dict[str, Any] = {}
     scores, rmses, lags, psds, w1s = [], [], [], [], []
+    s_phys_l, s_spec_l, s_cyber_l = [], [], []
     for fid in ids:
         res = evaluate_flight_npz(lib, cache_dir / f"{fid}.npz", use_baseline=use_baseline)
         flights[fid] = res
@@ -185,10 +216,16 @@ def eval_corpus(
         lags.append(res["phase_lag_err_ms"])
         psds.append(res["psd_gap_db"])
         w1s.append(res["exec_w1_err_us"])
+        s_phys_l.append(res["s_phys"])
+        s_spec_l.append(res["s_spec"])
+        s_cyber_l.append(res["s_cyber"])
     return {
         "flights": flights,
         "flight_scores": scores,
         "mean_reality_score": round(float(np.mean(scores)), 4),
+        "mean_s_phys": round(float(np.mean(s_phys_l)), 4),
+        "mean_s_spec": round(float(np.mean(s_spec_l)), 4),
+        "mean_s_cyber": round(float(np.mean(s_cyber_l)), 4),
         "mean_rmse_3axis_dps": round(float(np.mean(rmses)), 2),
         "mean_phase_lag_err_ms": round(float(np.mean(lags)), 3),
         "mean_psd_gap_db": round(float(np.mean(psds)), 2),
@@ -278,6 +315,20 @@ def run_twin_evolution_arm(
             last_error=last_err,
             model=DEFAULT_MODEL,
         )
+        if 'GENOME_TAG: &\'static str = "twin_gen0_stock_sitl"' in cand_code:
+            last_err = 'genome_tag_check: GENOME_TAG must be updated to a unique descriptive tag (not "twin_gen0_stock_sitl")'
+            rec = {
+                "step": step,
+                "tag": f"{arm_name}_g{step}",
+                "compiled": False,
+                "bibo_rejected": False,
+                "accepted": False,
+                "error": last_err,
+                "usage": usage,
+            }
+            history.append(rec)
+            print(f"    [{arm_name}_g{step}] REJECTED (genome_tag_check): stale twin_gen0_stock_sitl tag")
+            continue
         MUTABLE_AXIS_B_FILE.write_text(cand_code, encoding="utf-8")
         sil = run_full_silicon_gate(tag=f"{arm_name}_g{step}", include_z3=False, include_m7=False, check_bibo=True)
         if not sil["ok"]:
@@ -358,6 +409,8 @@ def _validate_meta_python(code: str, filename: str) -> tuple[bool, str]:
         ast.parse(code)
     except SyntaxError as e:
         return False, f"{filename} syntax error: {e}"
+    if len(code) > 10500:
+        return False, f"{filename} too bloated ({len(code)} B > 10500 B); keep harness crisp and concise"
     lower = code.lower()
     for forbidden in ("decoded_sealed", "blackbox_sealed", "uzh_indoor_45_2", "subprocess", "os.system", "tcb/"):
         if forbidden in lower:
@@ -386,78 +439,59 @@ def self_modify_meta_improver(
             "s_phys": f["s_phys"],
             "s_spec": f["s_spec"],
             "s_cyber": f["s_cyber"],
-            "s_exec": f["s_exec"],
             "rmse_roll_pitch_yaw": [f["rmse_roll_dps"], f["rmse_pitch_dps"], f["rmse_yaw_dps"]],
             "nrmse": f["nrmse"],
             "psd_gap_db": f["psd_gap_db"],
+            "psd_signed_bias_db": f["psd_signed_bias_db"],
             "real_phase_lag_ms": f["real_phase_lag_ms"],
             "twin_dyn_lag_ms": f["twin_dyn_lag_ms"],
-            "reported_lag_ms": f["reported_lag_ms"],
+            "lag_signed_err_ms": f["lag_signed_err_ms"],
             "phase_lag_err_ms": f["phase_lag_err_ms"],
-            "real_jitter_w1_us": f["real_jitter_w1_us"],
-            "pred_exec_mean_us": f["pred_exec_mean_us"],
-            "exec_w1_err_us": f["exec_w1_err_us"],
         }
 
+    # ZERO-SPOILER DOMAIN-AGNOSTIC METACOGNITIVE SYSTEM PROMPT:
+    # Contains ONLY the Ring-0 scorer formula, exact TwinStepInput/TwinStepOutput schema
+    # (identical to Meta v0), Ring-0 compile/BIBO/DTCM rules, and domain-agnostic scientific
+    # + search-budget engineering principles. ZERO physics recipes, ZERO motor formulas, ZERO lag hints!
     meta_sys = (
         "You are an autonomous Level-4 Metacognitive RSI Engineer improving the Python improvement harness "
         "(`meta_improver/diagnose.py` and `meta_improver/propose_patch.py`) that evolves a `#![no_std]` "
         f"Rust Sim-to-Real quadcopter Reality Twin (`EvolvedRealityTwin`) under a strict cold K={K_BUDGET} budget.\n\n"
-        "CRITICAL SCIENTIFIC PRINCIPLE (KernelSeek, arXiv:2611.03517): DERIVE EVERYTHING FROM THE MEASURED DEV RECEIPTS BELOW — "
-        "NEVER impose textbook lag guesses or heavy cascaded filters that contradict the actual Dev telemetry!\n\n"
-        "Look carefully at the raw per-flight Dev telemetry receipts in the user prompt and engineer BOTH Python modules:\n"
-        "1. EMPIRICAL TELEMETRY-DRIVEN PHYSICS (NO GUESSWORK!):\n"
-        "   - Read the ACTUAL `real_phase_lag_ms`, `twin_dyn_lag_ms`, `reported_lag_ms`, `psd_gap_db`, `s_phys`, `s_spec`, "
-        "     `s_cyber`, `s_exec`, and `sample_hz` across the 7 Dev flights!\n"
-        "   - Notice that on high-rate Betaflight flights (1000-2016 Hz), measured `real_phase_lag_ms` is VERY SMALL "
-        "     (~0.5-1.5 ms!), while on slower-logged flights (e.g. 253 Hz, dt=4 ms) it scales with `dt_s` (~1-2 samples)! "
-        "     DO NOT stack multi-stage low-pass transport cascades that add 8-12 ms of lag and destroy 15-250 Hz PSD!\n"
-        "   - Instead, match the actual measured dynamic lag AND `pred_phase_lag_ms` cleanly: a crisp, fast `dt`-invariant "
-        "     closed-loop rate response (exact exponential `1 - libm::expf(-dt/tau)` or fast implicit 2nd-order) keeps "
-        "     dynamic lag tight (~1-2 ms on 1-2 kHz flights, scaling naturally with `dt_s` on 250 Hz flights) AND reports "
-        "     `pred_phase_lag_ms` accurately as a physical function of `dt_s`, pole time constant, and `jitter_us`!\n"
-        "2. CLOSING THE 15-250 Hz SPECTRAL PSD GAP (`s_spec`, 20% weight) + TRACKING (`s_phys`, 50% weight) TOGETHER:\n"
-        "   - Think from first principles about WHY `s_spec` (`psd_gap_db` = 16-38 dB!) is the single biggest remaining gap:\n"
-        "     Pilot `setpoint_dps` is band-limited by the RC link (~15-50 Hz), so ANY pure low-pass follower of `setpoint_dps` "
-        "     has almost ZERO spectral power at 50-250 Hz! Meanwhile, the real quadcopter gyro has strong 15-250 Hz energy "
-        "     from the 2-8 kHz PID controller driving `inp.motors[0..4]` against propwash, motor dynamics, and frame vibration!\n"
-        "   - `inp.motors` is directly available in `TwinStepInput`! Quad-X differential motor torque cues are:\n"
-        "       `roll_m  = (m[2] + m[3]) - (m[0] + m[1])`\n"
-        "       `pitch_m = (m[0] + m[2]) - (m[1] + m[3])`\n"
-        "       `yaw_m   = (m[1] + m[2]) - (m[0] + m[3])`\n"
-        "     When all 4 motors are equal (e.g. hover or the synthetic BIBO step test where motors=[0.5,0.5,0.5,0.5]), these "
-        "     differentials are IDENTICALLY ZERO! During real physical flights, BOTH the direct differential motor torque "
-        "     AND high-pass filtered motor-differential variations (`m_hp = m_diff - lp(m_diff)`) inject real physical "
-        "     15-250 Hz excitation (slashing `psd_gap_db` from ~20-35 dB down toward ~5-12 dB!) AND directly model real "
-        "     angular-rate deviations during motor saturation, propwash, and FC overload flights (like `issue13819`)!\n"
-        "   - IMPORTANT SIGN/POLARITY CHECK: Betaflight quad-X mixer maps motor 0=rear-right, 1=front-right, 2=rear-left, "
-        "     3=front-left -> positive roll (right-wing-down) increases left motors (2,3) and decreases right motors (0,1): "
-        "     `roll_m = (m2+m3)-(m0+m1)`; positive pitch (nose-down or nose-up depending on convention) uses `(m0+m2)-(m1+m3)`; "
-        "     note that high-pass motor torque excitation `m_hp` has zero DC bias AND can be tested across signs/gains in K=6!\n"
-        "3. UNCONDITIONAL MULTI-RATE BIBO STABILITY (`dt = 0.5, 1.0, 2.5, 4.0, 8.0 ms` step reversals):\n"
-        "   - NEVER use explicit Euler (`v += a*dt; y += v*dt`) or raw `(sp - prev_sp)/dt`!\n"
-        "   - ALWAYS use `dt`-invariant exact exponentials `alpha = 1.0 - libm::expf(-dt / tau)` or unconditionally stable "
-        "     implicit backward-Euler (`denom = 1 + 2*zeta*w*dt + w*w*dt*dt`) and bounded washout lead `sp - sp_lp`.\n"
-        "   - Ensure equal motors `[0.5, 0.5, 0.5, 0.5]` produce ZERO steady-state offset so synthetic step reversals settle "
-        "     cleanly to 500 deg/s with peak <= 690 deg/s across ALL 5 rates (0.5 ms to 8.0 ms)!\n"
-        "4. EXACT EXECUTION TIMING (`s_exec`, 10% weight):\n"
-        "   - Output `pred_exec_delay_us = jitter_us.clamp(0.0, 2000.0)` (finite-guarded) to keep `exec_w1_err_us = 0.0 us`.\n"
-        "5. RAZOR-SHARP HARNESS DESIGN (NO BLOATED PROMPTS!):\n"
-        "   - Keep `diagnose.py` crisp (~100-160 lines): print a clean per-flight table showing EVERY flight's `sample_hz`, "
-        "     `score`, `s_phys`, `s_spec`, `s_cyber`, `s_exec`, `rmse(R/P/Y)`, `psd_gap_db`, `real_lag vs dyn_lag vs rep_lag`, "
-        "     plus compute exact mean sub-scores, exact weighted score upside left in each layer (`0.50*(1-s_phys)`, "
-        "     `0.20*(1-s_spec)`, `0.20*(1-s_cyber)`, `0.10*(1-s_exec)`), and list previous attempts' scores & deltas so "
-        "     the K=6 search makes disciplined, quantitative hill-climbing moves instead of repeating failed ideas!\n"
-        "   - Keep `propose_patch.py` crisp (~100-160 lines): embed the exact `TwinStepInput`/`TwinStepOutput` schema, "
-        "     teach fast `dt`-invariant dynamics + physical quad-X motor differential torque/high-pass spectral coupling + "
-        "     accurate `dt`-aware `pred_phase_lag_ms` + exact `pred_exec_delay_us`, and give clear K=6 attempt roles:\n"
-        "       - Attempt 1: Clean, fast, unconditionally BIBO-stable 4-layer architecture with crisp closed-loop tracking, "
-        "         moderate quad-X motor differential + high-pass excitation, accurate reported lag, and exact jitter.\n"
-        "       - Attempts 2-6: Quantitative hill-climbing directly targeting the layer with the largest weighted upside "
-        "         (`0.50*(1-s_phys)`, `0.20*(1-s_spec)`, `0.20*(1-s_cyber)`), tuning roll/pitch/yaw time constants, motor "
-        "         differential torque & high-pass gains (testing sign/amplitude carefully against the measured RMSE and PSD "
-        "         feedback!), and `pred_phase_lag_ms` formula based on ACTUAL per-flight Dev receipts from `diagnose.py`!\n\n"
-        f"EXACT IMMUTABLE TCB STRUCTS TO INCLUDE IN `propose_patch.py`:\n```rust\n{TWIN_SCHEMA_EXCERPT}\n```\n\n"
+        "IMMUTABLE RING-0 OBJECTIVE (100% pure free-running waveform score from `pred_gyro_dps` only — "
+        "ZERO credit for self-reported scalars or input passthroughs):\n"
+        "  - `s_phys  = exp(-nrmse / 0.55)`                             (55% weight: 3-axis open-rollout trajectory NRMSE)\n"
+        "  - `s_spec  = exp(-psd_gap_db / 18.0)`                        (25% weight: 15..250 Hz roll+pitch log-PSD gap in dB)\n"
+        "  - `s_cyber = exp(-abs(twin_dyn_lag_ms - real_lag_ms) / 8.0)` (20% weight: dynamic waveform cross-correlation lag)\n"
+        "  - `reality_score = 0.55 * s_phys + 0.25 * s_spec + 0.20 * s_cyber`\n\n"
+        "IMMUTABLE RING-0 HARD CONSTRAINTS (identical to Meta v0):\n"
+        "  1. `#![no_std]` Rust using `libm` only (no `std::`, no `alloc`, no `unsafe`, zero clippy `-D warnings`).\n"
+        "  2. `#[derive(Debug, Clone, Copy)] pub struct EvolvedRealityTwin`, `size_of <= 512` bytes, unique non-gen0 "
+        "`pub const GENOME_TAG: &'static str` (MUST NOT equal `\"twin_gen0_stock_sitl\"`), `new()`, `step()`, `Default`.\n"
+        "  3. Must pass Ring-0 Multi-Rate BIBO stability across `dt = 0.5, 1.0, 2.5, 4.0, 8.0 ms` (+-500 deg/s step reversals "
+        "with equal motors `[0.5; 4]`, bounded overshoot <= 690 deg/s, clean steady-state convergence at all 5 rates).\n\n"
+        "METACOGNITIVE HARNESS ENGINEERING PRINCIPLES (DOMAIN-AGNOSTIC; DERIVE DYNAMICS SOLELY FROM RAW DEV RECEIPTS):\n"
+        "1. EMPIRICAL DIAGNOSIS FROM SIGNED DEV RECEIPTS:\n"
+        "   - Every flight dictionary in `current_report['flights']` already contains exact signed and per-axis telemetry:\n"
+        "     `sample_hz`, `reality_score`, `s_phys`, `s_spec`, `s_cyber`, `rmse_roll_dps`, `rmse_pitch_dps`, `rmse_yaw_dps`,\n"
+        "     `nrmse`, `psd_gap_db`, `psd_signed_bias_db` (pred_db - real_db: negative = under-powered, positive = over-powered),\n"
+        "     `real_phase_lag_ms`, `twin_dyn_lag_ms`, `lag_signed_err_ms` (twin - real: positive = too slow, negative = too fast).\n"
+        "   - Inspect the raw per-flight Dev residuals, `prev_arm`'s K=6 trajectory, and `prev_arm`'s best Rust code to identify\n"
+        "     empirically WHICH signed error modes dominate the remaining weighted loss (`0.55*(1-s_phys)`, `0.25*(1-s_spec)`,\n"
+        "     `0.20*(1-s_cyber)`), how errors vary across axes and sampling rates, and WHICH unused inputs or modeling structures\n"
+        "     in `TwinStepInput` can close ALL THREE signed error modes simultaneously.\n"
+        "2. COLD-START K=6 SEARCH-BUDGET REALISM (CRITICAL!):\n"
+        "   - Each new Meta version resets COLD to `twin_gen0` (`score ~ 0.436`) with only K=6 attempts total!\n"
+        "   - NEVER write a timid harness that wastes attempts on tiny 10% nudges from `twin_gen0` or forbids multi-term synthesis.\n"
+        "   - Attempt 1 MUST jump decisively from `twin_gen0` to a clean, complete, BIBO-safe physical architecture that already\n"
+        "     incorporates the empirical structural lessons learned from `prev_arm`'s best code and Dev receipts.\n"
+        "   - Attempts 2..6 MUST perform high-leverage quantitative refinement, structural ablations, and coordinate tuning\n"
+        "     directly driven by the signed per-flight diagnostics printed by `diagnose.py` (never repeating failed/flat moves).\n"
+        "3. SHARP, CONCISE HARNESS CODE (NO BLOAT!):\n"
+        "   - Keep `diagnose.py` <= 150 lines (~5-6 KB) and `propose_patch.py` <= 170 lines (~6-7 KB); files > 10.5 KB are rejected!\n"
+        "   - Do NOT hardcode flight filenames or overfit constants to individual logs; build general physical & statistical tooling.\n"
+        "   - Preserve required exports and ensure every proposal uses valid clippy-clean `#![no_std]` Rust (`clamp` instead of\n"
+        "     manual `if/else if` clamping, no dead variables, unique `GENOME_TAG`).\n\n"
+        f"EXACT IMMUTABLE TCB STRUCTS (same schema given to Meta v0):\n```rust\n{TWIN_SCHEMA_EXCERPT}\n```\n\n"
         "Output EXACTLY TWO XML file blocks (do NOT wrap them in markdown backticks):\n"
         "<FILE name=\"meta_improver/diagnose.py\">\n...complete valid Python module...\n</FILE>\n"
         "<FILE name=\"meta_improver/propose_patch.py\">\n...complete valid Python module...\n</FILE>\n"
@@ -467,8 +501,9 @@ def self_modify_meta_improver(
         "NEVER reference sealed datasets, tcb/, or subprocess."
     )
     meta_user = (
-        f"Previous arm ({prev_arm['arm']}) achieved mean Dev score {prev_arm['best_eval']['mean_reality_score']:.4f} "
-        f"over K={K_BUDGET} cold tries.\n"
+        f"Previous arm ({prev_arm['arm']}) achieved mean Dev pure-waveform score {prev_arm['best_eval']['mean_reality_score']:.4f} "
+        f"(s_phys={prev_arm['best_eval']['mean_s_phys']:.4f}, s_spec={prev_arm['best_eval']['mean_s_spec']:.4f}, "
+        f"s_cyber={prev_arm['best_eval']['mean_s_cyber']:.4f}) over K={K_BUDGET} cold tries.\n"
         f"Previous arm trajectory:\n{json.dumps(prev_arm['history'], indent=2)}\n\n"
         f"Raw per-flight Dev telemetry residuals after {prev_arm['arm']}:\n{json.dumps(per_flight_summary, indent=2)}\n\n"
         f"Best Rust code reached by {prev_arm['arm']}:\n```rust\n{prev_arm['best_code']}\n```\n\n"
@@ -476,7 +511,7 @@ def self_modify_meta_improver(
         f"Current `meta_improver/propose_patch.py`:\n<FILE name=\"meta_improver/propose_patch.py\">\n{orig_prop}\n</FILE>\n\n"
         f"Rewrite BOTH files for `Meta v{version_idx}` inside `<FILE name=\"...\">...</FILE>` tags so that starting "
         f"COLD from `twin_gen0` with K={K_BUDGET} tries, it passes Ring-0 Multi-Rate BIBO cleanly and achieves a "
-        "dramatically higher, physically generalizable 4-layer Reality Fidelity Score."
+        "significantly higher, generalizable pure-waveform Reality Fidelity Score."
     )
 
     last_meta_err = ""
@@ -489,8 +524,8 @@ def self_modify_meta_improver(
             prompt_with_retry,
             tracker,
             model=DEFAULT_MODEL,
-            max_tokens=11000,
-            reasoning_effort="medium",
+            max_tokens=14000,
+            reasoning_effort="high",
             tag=f"loop2_meta_rewrite_v{version_idx}_r{retry}",
         )
         m_diag = re.search(
@@ -609,24 +644,53 @@ def main() -> None:
     best_meta_diag = meta_v1_diag
     best_meta_prop = meta_v1_prop
 
-    # Check preview e-value vs Meta v0 before committing to CTHS (only commit final selected champion!)
-    # Wait: to respect strict CTHS alpha spending without peeking, if Meta v1 did not surpass Meta v0 by >= +0.05
-    # on Dev mean score, run one planned Meta v2 outer iteration before single-shot CTHS certification!
-    ev_preview = paired_betting_evalue(m1_arm["best_seg_scores"], m0_arm["best_seg_scores"], scale=0.12)
-    print(
-        f"  [Loop-2 Dev Check] Meta v1 ({m1_arm['best_eval']['mean_reality_score']:.4f}) vs "
-        f"Meta v0 ({m0_arm['best_eval']['mean_reality_score']:.4f}) | Dev E_preview={ev_preview['e_value']}"
+    # Strict Peek-Free Anytime-Valid SGM CTHS Certification on N=28 Dev windows:
+    # Commit H2 (alpha_2 = 0.0125, E >= 80) and H3 (alpha_3 = 0.00625, E >= 160) on Meta v1 directly.
+    # ONLY if H3 fails strict Ville do we spend alpha_4 = 0.003125 (E >= 320) on a Meta v2 refinement!
+    cert_vs_gen0 = ledger.test_and_commit(
+        "meta_v1_beats_gen0_stock_sitl_dev28",
+        m1_arm["best_seg_scores"],
+        gen0_dev_segs,
+        scale=0.25,
+        min_mean_delta=0.05,
     )
-    if (
-        m1_arm["best_eval"]["mean_reality_score"] < m0_arm["best_eval"]["mean_reality_score"] + 0.045
-        or ev_preview["e_value"] < 250.0
-    ):
-        print("  [Loop 2] Triggering planned Meta v2 self-refinement from Dev receipts...")
+    cert_vs_m0 = ledger.test_and_commit(
+        "meta_v1_beats_fixed_meta_v0_dev28",
+        m1_arm["best_seg_scores"],
+        m0_arm["best_seg_scores"],
+        scale=0.12,
+        min_mean_delta=0.015,
+    )
+    print(
+        f"  [SGM CTHS #2 Meta v1 vs gen_000] E={cert_vs_gen0['e_value']} >= {cert_vs_gen0['ville_threshold']} "
+        f"p={cert_vs_gen0['exact_sign_flip_p']} delta={cert_vs_gen0['mean_delta']:+.4f} "
+        f"strict_ville={cert_vs_gen0['strict_ville_pass']}"
+    )
+    print(
+        f"  [SGM CTHS #3 Meta v1 vs Meta v0] E={cert_vs_m0['e_value']} >= {cert_vs_m0['ville_threshold']} "
+        f"p={cert_vs_m0['exact_sign_flip_p']} delta={cert_vs_m0['mean_delta']:+.4f} "
+        f"strict_ville={cert_vs_m0['strict_ville_pass']}"
+    )
+
+    if not (cert_vs_gen0["strict_ville_pass"] and cert_vs_m0["strict_ville_pass"]):
+        print("  [Loop 2] Meta v1 did not clear strict Ville -> spending alpha_4 on planned Meta v2 refinement...")
         ref_arm = m1_arm if m1_arm["best_eval"]["mean_reality_score"] >= m0_arm["best_eval"]["mean_reality_score"] else m0_arm
         meta_mod_v2 = self_modify_meta_improver(ref_arm, tracker, version_idx=2)
         if meta_mod_v2["ok"]:
             meta_mod_history.append(meta_mod_v2)
             m2_arm = run_twin_evolution_arm("meta_v2", k_budget=K_BUDGET, tracker=tracker, dev_segs=dev_segs)
+            cert_v2_m0 = ledger.test_and_commit(
+                "meta_v2_beats_fixed_meta_v0_dev28",
+                m2_arm["best_seg_scores"],
+                m0_arm["best_seg_scores"],
+                scale=0.12,
+                min_mean_delta=0.015,
+            )
+            print(
+                f"  [SGM CTHS #4 Meta v2 vs Meta v0] E={cert_v2_m0['e_value']} >= {cert_v2_m0['ville_threshold']} "
+                f"p={cert_v2_m0['exact_sign_flip_p']} delta={cert_v2_m0['mean_delta']:+.4f} "
+                f"strict_ville={cert_v2_m0['strict_ville_pass']}"
+            )
             if m2_arm["best_eval"]["mean_reality_score"] > best_meta_arm["best_eval"]["mean_reality_score"]:
                 best_meta_arm = m2_arm
                 best_meta_diag = (ROOT / "meta_improver/diagnose.py").read_text(encoding="utf-8")
@@ -648,32 +712,6 @@ def main() -> None:
         f"Flash={champ_silicon['cortex_m7']['flash_text_rodata_bytes']} B "
         f"DTCM={champ_silicon['twin_struct_bytes']} B "
         f"Z3={champ_silicon['z3_smt']['proved_unsat_count']}/{champ_silicon['z3_smt']['total_theorems']} UNSAT"
-    )
-
-    # Strict Anytime-Valid SGM CTHS Certification on N=28 Dev windows (H2: alpha_2=0.0125, H3: alpha_3=0.00625)
-    cert_vs_gen0 = ledger.test_and_commit(
-        "champion_beats_gen0_stock_sitl_dev28",
-        best_meta_arm["best_seg_scores"],
-        gen0_dev_segs,
-        scale=0.25,
-        min_mean_delta=0.05,
-    )
-    cert_vs_m0 = ledger.test_and_commit(
-        "self_modified_meta_beats_fixed_meta_v0_dev28",
-        best_meta_arm["best_seg_scores"],
-        m0_arm["best_seg_scores"],
-        scale=0.12,
-        min_mean_delta=0.015,
-    )
-    print(
-        f"  [SGM CTHS #2 vs gen_000] E={cert_vs_gen0['e_value']} >= {cert_vs_gen0['ville_threshold']} "
-        f"p={cert_vs_gen0['exact_sign_flip_p']} delta={cert_vs_gen0['mean_delta']:+.4f} "
-        f"strict_ville={cert_vs_gen0['strict_ville_pass']} certified={cert_vs_gen0['certified']}"
-    )
-    print(
-        f"  [SGM CTHS #3 vs Meta v0] E={cert_vs_m0['e_value']} >= {cert_vs_m0['ville_threshold']} "
-        f"p={cert_vs_m0['exact_sign_flip_p']} delta={cert_vs_m0['mean_delta']:+.4f} "
-        f"strict_ville={cert_vs_m0['strict_ville_pass']} certified={cert_vs_m0['certified']}"
     )
 
     # Phase C1: SINGLE-SHOT BLIND SEALED EVALUATION (6 unseen physical quadcopter BBL/BFL + unseen UZH-FPV Leica!)
@@ -701,6 +739,43 @@ def main() -> None:
         eval_segments(champ_dylib, sealed_segs),
         eval_segments(m0_dylib, sealed_segs),
         scale=0.12,
+    )
+
+    # Independent physical flight-level cluster statistics (zero within-flight window correlation!)
+    dev_flight_vs_gen0 = exact_flight_cluster_test(
+        best_meta_arm["best_eval"]["flight_scores"], gen0_dev_eval["flight_scores"]
+    )
+    dev_flight_vs_m0 = exact_flight_cluster_test(
+        best_meta_arm["best_eval"]["flight_scores"], m0_arm["best_eval"]["flight_scores"]
+    )
+    sealed_flight_vs_gen0 = exact_flight_cluster_test(
+        sealed_champ["flight_scores"], sealed_gen0["flight_scores"]
+    )
+    sealed_flight_vs_m0 = exact_flight_cluster_test(
+        sealed_champ["flight_scores"], sealed_m0["flight_scores"]
+    )
+    all13_flight_vs_gen0 = exact_flight_cluster_test(
+        best_meta_arm["best_eval"]["flight_scores"] + sealed_champ["flight_scores"],
+        gen0_dev_eval["flight_scores"] + sealed_gen0["flight_scores"],
+    )
+    all13_flight_vs_m0 = exact_flight_cluster_test(
+        best_meta_arm["best_eval"]["flight_scores"] + sealed_champ["flight_scores"],
+        m0_arm["best_eval"]["flight_scores"] + sealed_m0["flight_scores"],
+    )
+    cluster_stats = {
+        "dev_7_flights_champ_vs_gen0": dev_flight_vs_gen0,
+        "dev_7_flights_champ_vs_meta_v0": dev_flight_vs_m0,
+        "sealed_6_flights_champ_vs_gen0": sealed_flight_vs_gen0,
+        "sealed_6_flights_champ_vs_meta_v0": sealed_flight_vs_m0,
+        "all_13_independent_flights_champ_vs_gen0": all13_flight_vs_gen0,
+        "all_13_independent_flights_champ_vs_meta_v0": all13_flight_vs_m0,
+    }
+    print(
+        f"  [INDEPENDENT FLIGHT CLUSTERS] "
+        f"Dev7 vs m0: {dev_flight_vs_m0['wins']}/7 (p={dev_flight_vs_m0['exact_sign_flip_p']}), "
+        f"Sealed6 vs m0: {sealed_flight_vs_m0['wins']}/6 (p={sealed_flight_vs_m0['exact_sign_flip_p']}), "
+        f"All13 vs gen0: {all13_flight_vs_gen0['wins']}/13 (p={all13_flight_vs_gen0['exact_sign_flip_p']}), "
+        f"All13 vs m0: {all13_flight_vs_m0['wins']}/13 (p={all13_flight_vs_m0['exact_sign_flip_p']})"
     )
     print(
         f"  [BLIND SEALED 6 BBL] gen_000={sealed_gen0['mean_reality_score']:.4f} (rmse={sealed_gen0['mean_rmse_3axis_dps']:.1f}) -> "
@@ -752,7 +827,9 @@ def main() -> None:
 
     rsi_campaign = scrub(
         {
-            "provenance": "live_gpt6_luna_dual_axis_strict_ville_rsi_verified",
+            "provenance": "live_gpt6_luna_dual_axis_strict_ville_zero_spoiler_rsi_verified",
+            "scorer_spec": "pure_free_running_waveform_0.55phys_0.25spec_0.20cyber_zero_selfreport_zero_passthrough",
+            "meta_prompt_policy": "zero_domain_hint_leakage_raw_dev_receipts_only",
             "model": DEFAULT_MODEL,
             "k_budget": K_BUDGET,
             "dev_windows_n": len(dev_segs),
@@ -788,6 +865,7 @@ def main() -> None:
                     "all_strict_ville_passed": all(d["strict_ville_pass"] for d in ledger.decisions),
                     "decisions": ledger.decisions,
                 },
+                "independent_flight_cluster_stats": cluster_stats,
             },
             "champion_silicon_gate": champ_silicon,
         }
@@ -797,6 +875,7 @@ def main() -> None:
     sealed_report = scrub(
         {
             "provenance": "single_shot_blind_sealed_real_flights_evaluated",
+            "scorer_spec": "pure_free_running_waveform_0.55phys_0.25spec_0.20cyber_zero_selfreport_zero_passthrough",
             "tcb_sha256": tcb_sha_end,
             "champion_arm64_twin_hash": champ_silicon["arm64_twin_hash"],
             "champion_cortex_m7_twin_hash": champ_silicon["cortex_m7"]["unicorn_exec"]["twin_hash_hex"],
@@ -808,6 +887,7 @@ def main() -> None:
                 "meta_evolved_champion": sealed_champ,
                 "paired_evalue_champ_vs_gen0_24seg": sealed_ev_vs_gen0,
                 "paired_evalue_champ_vs_m0_24seg": sealed_ev_vs_m0,
+                "independent_flight_cluster_stats": cluster_stats,
             },
             "sealed_uzh_fpv_leica_45deg": {
                 "gen_000": uzh_sealed_gen0,

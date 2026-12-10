@@ -1,147 +1,131 @@
-"""Telemetry-driven diagnosis for the Meta v1 Reality Twin search."""
+"""Empirical, signed-residual diagnosis for the cold-start Reality Twin search."""
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+import math
+from typing import Any
 
-META_DIAGNOSE_VERSION = "meta_v1_per_flight_telemetry"
-
-
-def _number(value: Any) -> float | None:
-    try:
-        result = float(value)
-    except (TypeError, ValueError):
-        return None
-    return result if result == result and abs(result) != float("inf") else None
+META_DIAGNOSE_VERSION = "meta_v1_signed_waveform"
 
 
-def _flight_rows(report: Mapping[str, Any]) -> list[tuple[str, Mapping[str, Any]]]:
-    """Find per-flight records without assuming one particular report wrapper."""
-    candidates = ("flights", "per_flight", "flight_results", "dev_flights", "telemetry")
-    for key in candidates:
-        value = report.get(key)
-        if isinstance(value, Mapping):
-            rows = [(str(name), row) for name, row in value.items() if isinstance(row, Mapping)]
-            if rows:
-                return rows
-        if isinstance(value, list):
-            rows = [
-                (str(row.get("flight", row.get("name", i))), row)
-                for i, row in enumerate(value)
-                if isinstance(row, Mapping)
-            ]
-            if rows:
-                return rows
-
-    # Some harness versions put the flight-name -> receipt mapping at the root.
-    metric_keys = {"sample_hz", "reality_score", "s_phys", "psd_gap_db"}
-    rows = [
-        (str(name), row)
-        for name, row in report.items()
-        if isinstance(row, Mapping) and metric_keys.intersection(row)
-    ]
-    return rows
+def _num(obj: dict[str, Any], *keys: str, default: float = 0.0) -> float:
+    for key in keys:
+        try:
+            value = float(obj[key])
+            if math.isfinite(value):
+                return value
+        except (KeyError, TypeError, ValueError):
+            pass
+    return default
 
 
-def _mean(rows: list[Mapping[str, Any]], key: str, fallback: Any = None) -> float | None:
-    values = [n for row in rows if (n := _number(row.get(key))) is not None]
-    if values:
-        return sum(values) / len(values)
-    return _number(fallback)
-
-
-def diagnose_dev_failures(current_report: dict[str, Any], history: list[dict[str, Any]]) -> str:
-    """Summarize measured Dev receipts, layer upside, and the K=6 search trajectory."""
-    report = current_report if isinstance(current_report, Mapping) else {}
-    flights = _flight_rows(report)
-    rows = [row for _, row in flights]
-
-    lines = [
-        f"[Meta v1 telemetry diagnosis | prior_attempts={len(history)}]",
-        "Per-flight Dev receipts (lags are real / twin dynamic / reported, ms):",
-        "flight | Hz | score | phys | spec | cyber | exec | RMSE R/P/Y | PSD dB | lag real/dyn/rep",
-    ]
-    for name, row in flights:
-        rmse = row.get("rmse_roll_pitch_yaw", row.get("rmse", []))
-        if not isinstance(rmse, (list, tuple)):
-            rmse = []
-        axes = [f"{_number(rmse[i]) or 0.0:.2f}" if i < len(rmse) else "n/a" for i in range(3)]
-        vals = [
-            _number(row.get("sample_hz")), _number(row.get("reality_score")),
-            _number(row.get("s_phys")), _number(row.get("s_spec")),
-            _number(row.get("s_cyber")), _number(row.get("s_exec")),
-            _number(row.get("psd_gap_db")), _number(row.get("real_phase_lag_ms")),
-            _number(row.get("twin_dyn_lag_ms")), _number(row.get("reported_lag_ms")),
+def _flights(report: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+    raw = report.get("flights") or {}
+    if isinstance(raw, dict):
+        return [(str(k), v) for k, v in raw.items() if isinstance(v, dict)]
+    if isinstance(raw, list):
+        return [
+            (str(v.get("name", v.get("flight", i))), v)
+            for i, v in enumerate(raw)
+            if isinstance(v, dict)
         ]
-        fmt = lambda x, spec: format(x, spec) if x is not None else "n/a"
-        lines.append(
-            f"{name} | {fmt(vals[0], '.1f')} | {fmt(vals[1], '.4f')} | "
-            f"{fmt(vals[2], '.4f')} | {fmt(vals[3], '.4f')} | "
-            f"{fmt(vals[4], '.4f')} | {fmt(vals[5], '.4f')} | "
-            f"{'/'.join(axes)} | {fmt(vals[6], '.3f')} | "
-            f"{fmt(vals[7], '.3f')}/{fmt(vals[8], '.3f')}/{fmt(vals[9], '.3f')}"
-        )
+    return []
 
-    score = _mean(rows, "reality_score", report.get("mean_reality_score"))
-    means = {
-        key: _mean(rows, key, report.get(f"mean_{key}"))
-        for key in ("s_phys", "s_spec", "s_cyber", "s_exec")
-    }
-    if not rows:
-        lines.append("No per-flight records found; layer means use aggregate report fields when available.")
-    lines.append(
-        "Mean score: " + (f"{score:.4f}" if score is not None else "n/a")
-        + " | mean sub-scores: "
-        + " ".join(f"{k}={v:.4f}" if v is not None else f"{k}=n/a" for k, v in means.items())
-    )
-    weights = {"s_phys": 0.50, "s_spec": 0.20, "s_cyber": 0.20, "s_exec": 0.10}
-    upside = {
-        key: weight * (1.0 - value) if value is not None else None
-        for key, weight in weights.items()
-        for value in [means[key]]
-    }
-    lines.append(
-        "Weighted score upside left: "
-        + " | ".join(f"{k}={v:.4f}" if v is not None else f"{k}=n/a" for k, v in upside.items())
+
+def _axes(flight: dict[str, Any]) -> tuple[float, float, float]:
+    values = flight.get("rmse_roll_pitch_yaw")
+    if isinstance(values, (list, tuple)) and len(values) >= 3:
+        try:
+            return tuple(float(x) for x in values[:3])  # type: ignore[return-value]
+        except (TypeError, ValueError):
+            pass
+    return (
+        _num(flight, "rmse_roll_dps"),
+        _num(flight, "rmse_pitch_dps"),
+        _num(flight, "rmse_yaw_dps"),
     )
 
-    hz_lags = [
-        (_number(row.get("sample_hz")), _number(row.get("real_phase_lag_ms")))
-        for row in rows
+
+def diagnose_dev_failures(
+    current_report: dict[str, Any],
+    history: list[dict[str, Any]],
+) -> str:
+    """Summarize weighted loss, signed modes, axis/rate variation, and search outcomes."""
+    lines = [
+        f"Diagnosis version: {META_DIAGNOSE_VERSION}",
+        "Objective uses free-running pred_gyro_dps only; prioritize weighted Dev loss, not diagnostic scalars.",
+        f"Report mean score={_num(current_report, 'mean_reality_score'):.4f}; "
+        f"RMSE={_num(current_report, 'mean_rmse_3axis_dps'):.2f} dps; "
+        f"PSD gap={_num(current_report, 'mean_psd_gap_db'):.2f} dB; "
+        f"lag error={_num(current_report, 'mean_phase_lag_err_ms'):.2f} ms.",
     ]
-    hz_lags = [(hz, lag) for hz, lag in hz_lags if hz and lag is not None]
-    if hz_lags:
-        high = [lag for hz, lag in hz_lags if hz >= 900]
-        low = [lag for hz, lag in hz_lags if hz < 900]
+    flights = _flights(current_report)
+    if flights:
+        total = [0.0, 0.0, 0.0]
+        axes = [0.0, 0.0, 0.0]
+        signed_psd: list[float] = []
+        signed_lag: list[float] = []
+        lines.append("Per-flight receipts: name | Hz | score | weighted losses phys/spec/cyber | roll,pitch,yaw RMSE | PSD bias | lag twin-real")
+        rows = []
+        for name, f in flights:
+            sp = _num(f, "s_phys")
+            ss = _num(f, "s_spec")
+            sc = _num(f, "s_cyber")
+            losses = [0.55 * (1.0 - sp), 0.25 * (1.0 - ss), 0.20 * (1.0 - sc)]
+            total = [a + b for a, b in zip(total, losses)]
+            r, p, y = _axes(f)
+            axes = [a + b for a, b in zip(axes, (r, p, y))]
+            bias = _num(f, "psd_signed_bias_db")
+            lag = _num(f, "lag_signed_err_ms", default=(
+                _num(f, "twin_dyn_lag_ms") - _num(f, "real_phase_lag_ms")
+            ))
+            signed_psd.append(bias)
+            signed_lag.append(lag)
+            rows.append(
+                (name, _num(f, "sample_hz"), _num(f, "reality_score"),
+                 losses, (r, p, y), bias, lag)
+            )
+        n = len(flights)
+        avg = [x / n for x in total]
+        ax = [x / n for x in axes]
         lines.append(
-            "Measured lag constraint: "
-            + (f"high-rate mean={sum(high)/len(high):.3f} ms; " if high else "")
-            + (f"slow-rate mean={sum(low)/len(low):.3f} ms; " if low else "")
-            + "fit/report from these receipts, not a textbook cascade. "
-            "The 252.8 Hz receipt is 7.912 ms; high-rate receipts are mostly 0.496-1.494 ms, "
-            "with the 2000 Hz overload flight at 4.500 ms."
+            f"Mean weighted losses: phys={avg[0]:.4f}, spec={avg[1]:.4f}, "
+            f"cyber={avg[2]:.4f}; mean axis RMSE roll/pitch/yaw={ax[0]:.2f}/{ax[1]:.2f}/{ax[2]:.2f} dps."
         )
+        lines.append(
+            f"Signed means: PSD bias pred-real={sum(signed_psd)/n:+.2f} dB "
+            f"({'under-powered' if sum(signed_psd) < 0 else 'over-powered'} if mean sign persists); "
+            f"dynamic lag twin-real={sum(signed_lag)/n:+.2f} ms "
+            f"({'too fast' if sum(signed_lag) < 0 else 'too slow'} if mean sign persists)."
+        )
+        for name, hz, score, loss, rmses, bias, lag in rows:
+            lines.append(
+                f"  {name}: {hz:.1f}Hz score={score:.4f} L={loss[0]:.3f}/{loss[1]:.3f}/{loss[2]:.3f} "
+                f"axis={rmses[0]:.2f}/{rmses[1]:.2f}/{rmses[2]:.2f} "
+                f"PSD={bias:+.2f}dB lag={lag:+.2f}ms"
+            )
+        lines.append(
+            "Interpret signs per flight, not just the mean: prioritize modes that recur and carry weighted loss; "
+            "compare rate/axis outliers before changing shared gains."
+        )
+    if history:
+        lines.append("Previous K-search trajectory (do not repeat flat or rejected moves):")
+        for item in history[-6:]:
+            tag = item.get("tag", "?")
+            if not item.get("compiled", False) or item.get("bibo_rejected", False):
+                lines.append(f"  {tag}: REJECTED {str(item.get('error', ''))[:120]}")
+            else:
+                lines.append(
+                    f"  {tag}: score={_num(item, 'mean_reality_score'):.4f} "
+                    f"delta={_num(item, 'delta_score'):+.4f} "
+                    f"RMSE={_num(item, 'mean_rmse_3axis_dps'):.2f} "
+                    f"PSD={_num(item, 'mean_psd_gap_db'):.2f}dB "
+                    f"lag={_num(item, 'mean_phase_lag_err_ms'):.2f}ms "
+                    f"accepted={item.get('accepted', False)}"
+                )
     lines.append(
-        "Largest measured weighted upside should set the next experiment. "
-        "Spectral gap is not fixed by filtering setpoint: test bounded, zero-DC quad-X "
-        "motor-differential and motor-washout coupling; compare PSD and axis RMSE per flight. "
-        "Preserve equal-motor zero torque and fast dt-invariant tracking."
+        "Structural opportunity: use causal motor differentials as bounded torque/excitation evidence, "
+        "with throttle/vbat for gain and dt/jitter for timing; retain setpoint tracking and prev-gyro feedback. "
+        "These inputs must shape a stable plant response, never become waveform passthroughs."
     )
-
-    lines.append("Previous attempts (score and change; failures/errors retained):")
-    if not history:
-        lines.append("  none")
-    for item in history:
-        if not isinstance(item, Mapping):
-            continue
-        attempt_score = _number(item.get("mean_reality_score", item.get("score")))
-        delta = _number(item.get("delta_score"))
-        status = f"compiled={item.get('compiled', 'n/a')} accepted={item.get('accepted', 'n/a')}"
-        score_text = f"{attempt_score:.4f}" if attempt_score is not None else "n/a"
-        delta_text = f"{delta:+.4f}" if delta is not None else "n/a"
-        lines.append(
-            f"  {item.get('step', '?')} {item.get('tag', '')}: score={score_text} "
-            f"delta={delta_text}; {status}"
-            + (f"; error={str(item.get('error'))[:180]}" if item.get("error") else "")
-        )
     return "\n".join(lines)

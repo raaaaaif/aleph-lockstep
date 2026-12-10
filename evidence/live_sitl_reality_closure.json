@@ -25,6 +25,8 @@
     },
     "rate_inverse_formula": "u = sign(sp) * (-70 + sqrt(4900 + 2400*|sp|)) / 1200 (exact Betaflight Actual rates)"
   },
+  "phase_lag_estimator": "normalized_slice_pearson_r_ge_0_25",
+  "residual_cyber_attribution": "fpvpidlab_01..03 logs use tuned freestyle ff_weight=120/125/120 with 1080 deg/s Actual rates while SITL uses stock betaflight_eeprom.bin; during fpvpidlab_03's 573 deg/s roll snap (-228 -> +345 deg/s), stock SITL feedforward leaves a 13.5 ms cyber-layer roll lag even after plant calibration cuts total RMSE by 62.1% (45.60 -> 17.29 deg/s).",
   "dev_summary": {
     "stock_raw_mean_rmse_dps": 17.77,
     "stock_rate_mean_rmse_dps": 10.1,
@@ -68,8 +70,8 @@
       "arm1_stock_raw_rc": {
         "ticks_8khz": 84778,
         "samples_1khz": 4998,
-        "wall_s": 0.814,
-        "effective_khz": 104.2,
+        "wall_s": 0.833,
+        "effective_khz": 101.8,
         "rmse_3axis_dps": 18.74,
         "rmse_roll_dps": 15.65,
         "rmse_pitch_dps": 20.37,
@@ -79,16 +81,16 @@
           0.8528,
           0.9359
         ],
-        "real_phase_lag_ms": 2.0,
+        "real_phase_lag_ms": 2.5,
         "sitl_phase_lag_ms": 0.0,
-        "phase_lag_err_ms": 2.0,
+        "phase_lag_err_ms": 2.5,
         "spectral_psd_gap_db": 8.8
       },
       "arm2_stock_rate_matched": {
         "ticks_8khz": 84778,
         "samples_1khz": 4998,
-        "wall_s": 0.623,
-        "effective_khz": 136.2,
+        "wall_s": 0.576,
+        "effective_khz": 147.2,
         "rmse_3axis_dps": 10.36,
         "rmse_roll_dps": 7.51,
         "rmse_pitch_dps": 8.91,
@@ -98,16 +100,16 @@
           0.9689,
           0.9477
         ],
-        "real_phase_lag_ms": 2.0,
+        "real_phase_lag_ms": 2.5,
         "sitl_phase_lag_ms": 1.0,
-        "phase_lag_err_ms": 1.0,
+        "phase_lag_err_ms": 1.5,
         "spectral_psd_gap_db": 8.95
       },
       "arm3_calibrated_5in_plant": {
         "ticks_8khz": 84778,
         "samples_1khz": 4998,
-        "wall_s": 0.568,
-        "effective_khz": 149.4,
+        "wall_s": 0.603,
+        "effective_khz": 140.7,
         "rmse_3axis_dps": 8.74,
         "rmse_roll_dps": 7.79,
         "rmse_pitch_dps": 9.04,
@@ -117,9 +119,9 @@
           0.968,
           0.9748
         ],
-        "real_phase_lag_ms": 2.0,
-        "sitl_phase_lag_ms": 1.0,
-        "phase_lag_err_ms": 1.0,
+        "real_phase_lag_ms": 2.5,
+        "sitl_phase_lag_ms": 0.0,
+        "phase_lag_err_ms": 2.5,
         "spectral_psd_gap_db": 8.86
       },
       "rmse_reduction_vs_stock_raw_pct": 53.4,
@@ -135,8 +137,8 @@
       "arm1_stock_raw_rc": {
         "ticks_8khz": 84788,
         "samples_1khz": 4999,
-        "wall_s": 0.565,
-        "effective_khz": 150.0,
+        "wall_s": 0.555,
+        "effective_khz": 152.7,
         "rmse_3axis_dps": 16.79,
         "rmse_roll_dps": 15.36,
         "rmse_pitch_dps": 19.76,
@@ -146,16 +148,16 @@
           0.8278,
           0.9872
         ],
-        "real_phase_lag_ms": 6.5,
+        "real_phase_lag_ms": 6.0,
         "sitl_phase_lag_ms": 0.0,
-        "phase_lag_err_ms": 6.5,
+        "phase_lag_err_ms": 6.0,
         "spectral_psd_gap_db": 11.43
       },
       "arm2_stock_rate_matched": {
         "ticks_8khz": 84788,
         "samples_1khz": 4999,
-        "wall_s": 0.611,
-        "effective_khz": 138.8,
+        "wall_s": 0.571,
+        "effective_khz": 148.5,
         "rmse_3axis_dps": 9.84,
         "rmse_roll_dps": 7.27,
         "rmse_pitch_dps": 8.41,
@@ -165,16 +167,16 @@
           0.9627,
           0.9852
         ],
-        "real_phase_lag_ms": 6.5,
-        "sitl_phase_lag_ms": 4.0,
-        "phase_lag_err_ms": 2.5,
+        "real_phase_lag_ms": 6.0,
+        "sitl_phase_lag_ms": 2.5,
+        "phase_lag_err_ms": 3.5,
         "spectral_psd_gap_db": 10.5
       },
       "arm3_calibrated_5in_plant": {
         "ticks_8khz": 84788,
         "samples_1khz": 4999,
-        "wall_s": 0.574,
-        "effective_khz": 147.6,
+        "wall_s": 0.582,
+        "effective_khz": 145.6,
         "rmse_3axis_dps": 7.81,
         "rmse_roll_dps": 7.45,
         "rmse_pitch_dps": 8.72,
@@ -184,9 +186,9 @@
           0.9598,
           0.9953
         ],
-        "real_phase_lag_ms": 6.5,
-        "sitl_phase_lag_ms": 3.0,
-        "phase_lag_err_ms": 3.5,
+        "real_phase_lag_ms": 6.0,
+        "sitl_phase_lag_ms": 1.5,
+        "phase_lag_err_ms": 4.5,
         "spectral_psd_gap_db": 10.29
       },
       "rmse_reduction_vs_stock_raw_pct": 53.5,
@@ -202,8 +204,8 @@
       "arm1_stock_raw_rc": {
         "ticks_8khz": 84809,
         "samples_1khz": 5002,
-        "wall_s": 0.603,
-        "effective_khz": 140.6,
+        "wall_s": 0.559,
+        "effective_khz": 151.6,
         "rmse_3axis_dps": 45.6,
         "rmse_roll_dps": 52.09,
         "rmse_pitch_dps": 20.73,
@@ -213,16 +215,16 @@
           0.9571,
           0.9687
         ],
-        "real_phase_lag_ms": 11.5,
-        "sitl_phase_lag_ms": 4.5,
-        "phase_lag_err_ms": 7.0,
+        "real_phase_lag_ms": 5.0,
+        "sitl_phase_lag_ms": 1.0,
+        "phase_lag_err_ms": 4.0,
         "spectral_psd_gap_db": 10.98
       },
       "arm2_stock_rate_matched": {
         "ticks_8khz": 84809,
         "samples_1khz": 5002,
-        "wall_s": 0.575,
-        "effective_khz": 147.6,
+        "wall_s": 0.552,
+        "effective_khz": 153.6,
         "rmse_3axis_dps": 56.74,
         "rmse_roll_dps": 68.53,
         "rmse_pitch_dps": 10.97,
@@ -232,16 +234,16 @@
           0.9712,
           0.9393
         ],
-        "real_phase_lag_ms": 11.5,
-        "sitl_phase_lag_ms": 19.0,
-        "phase_lag_err_ms": 7.5,
+        "real_phase_lag_ms": 5.0,
+        "sitl_phase_lag_ms": 11.5,
+        "phase_lag_err_ms": 6.5,
         "spectral_psd_gap_db": 11.65
       },
       "arm3_calibrated_5in_plant": {
         "ticks_8khz": 84809,
         "samples_1khz": 5002,
-        "wall_s": 0.605,
-        "effective_khz": 140.1,
+        "wall_s": 0.609,
+        "effective_khz": 139.4,
         "rmse_3axis_dps": 17.29,
         "rmse_roll_dps": 20.04,
         "rmse_pitch_dps": 10.89,
@@ -251,9 +253,9 @@
           0.9717,
           0.9948
         ],
-        "real_phase_lag_ms": 11.5,
-        "sitl_phase_lag_ms": 28.0,
-        "phase_lag_err_ms": 16.5,
+        "real_phase_lag_ms": 5.0,
+        "sitl_phase_lag_ms": 18.5,
+        "phase_lag_err_ms": 13.5,
         "spectral_psd_gap_db": 8.55
       },
       "rmse_reduction_vs_stock_raw_pct": 62.1,
@@ -269,8 +271,8 @@
       "arm1_stock_raw_rc": {
         "ticks_8khz": 84795,
         "samples_1khz": 5000,
-        "wall_s": 0.642,
-        "effective_khz": 132.1,
+        "wall_s": 0.668,
+        "effective_khz": 126.9,
         "rmse_3axis_dps": 23.15,
         "rmse_roll_dps": 10.21,
         "rmse_pitch_dps": 7.42,
@@ -288,8 +290,8 @@
       "arm2_stock_rate_matched": {
         "ticks_8khz": 84795,
         "samples_1khz": 5000,
-        "wall_s": 0.599,
-        "effective_khz": 141.7,
+        "wall_s": 0.7,
+        "effective_khz": 121.1,
         "rmse_3axis_dps": 23.17,
         "rmse_roll_dps": 10.18,
         "rmse_pitch_dps": 5.92,
@@ -307,8 +309,8 @@
       "arm3_calibrated_5in_plant": {
         "ticks_8khz": 84795,
         "samples_1khz": 5000,
-        "wall_s": 0.616,
-        "effective_khz": 137.7,
+        "wall_s": 0.659,
+        "effective_khz": 128.8,
         "rmse_3axis_dps": 10.56,
         "rmse_roll_dps": 9.8,
         "rmse_pitch_dps": 6.16,

@@ -358,8 +358,8 @@ def build_chart_2_witness_and_reality() -> None:
     ch_colors = [TEAL if not r[3] else (SAGE if r[2] >= r[1] else CORAL) for r in rows]
     ax_r.barh(y + h / 2, ch_vals, height=h, color=ch_colors, label="Self-Mod Meta v1 Twin (Teal=Dev, Sage=Blind Sealed 7/7 Gain)")
     ax_r.axhline(6.5, color=AMBER, linestyle="--", linewidth=1.1, alpha=0.85)
-    ax_r.text(1.135, 6.26, "DEV (7 BBL) ^", fontsize=7.2, color=AMBER, ha="right", va="bottom", fontweight="bold")
-    ax_r.text(1.135, 6.74, "BLIND SEALED (7/7 GAIN) v", fontsize=7.2, color=AMBER, ha="right", va="top", fontweight="bold")
+    ax_r.text(0.985, 6.26, "DEV (7 BBL) ^", fontsize=7.2, color=AMBER, ha="right", va="bottom", fontweight="bold")
+    ax_r.text(0.985, 6.74, "BLIND SEALED (7/7 GAIN) v", fontsize=7.2, color=AMBER, ha="right", va="top", fontweight="bold")
     for idx, (_, v0, v1, _) in enumerate(rows):
         delta = v1 - v0
         col = SAGE if delta >= 0 else CORAL
@@ -368,9 +368,9 @@ def build_chart_2_witness_and_reality() -> None:
     ax_r.set_yticks(y)
     ax_r.set_yticklabels([r[0] for r in rows], fontsize=7.6)
     ax_r.invert_yaxis()
-    ax_r.set_xlim(0.0, 1.16)
-    ax_r.set_xlabel("3-Layer Free-Running Sim-to-Real Reality Score [0, 1]", fontsize=8.6)
-    ax_r.set_title("C. All 13 Physical Quadcopters + Swiss Leica (14/14 Gains, Zero Teacher-Forcing)", fontsize=9.8, loc="left", pad=22)
+    ax_r.set_xlim(0.0, 1.02)
+    ax_r.set_xlabel("Pure Free-Running Waveform Score [0, 1] (0 Self-Report, 0 Passthrough)", fontsize=8.4)
+    ax_r.set_title("C. All 13 Physical Quadcopters + Swiss Leica (14/14 vs gen0, 13/13 BBL > Meta v0)", fontsize=9.5, loc="left", pad=22)
     ax_r.legend(
         frameon=False,
         fontsize=7.3,
@@ -401,19 +401,22 @@ def build_chart_2_witness_and_reality() -> None:
 def build_chart_3_dual_rsi_silicon() -> None:
     rsi = json.loads((EVIDENCE / "dual_axis_rsi_campaign.json").read_text())
     axa = json.loads((EVIDENCE / "axis_a_neon_simd_rsi.json").read_text())
+    live32 = json.loads((EVIDENCE / "live_32drone_neon_elodin.json").read_text())
     sealed = json.loads((EVIDENCE / "sealed_reality_eval.json").read_text())
     l5 = json.loads((EVIDENCE / "l5_ood_eval.json").read_text())
 
     ax_b = rsi["axis_b_metacognitive_reality_rsi"]
     sil = rsi["champion_silicon_gate"]
     cths = ax_b["sgm_cths_ledger"]
+    clust = ax_b["independent_flight_cluster_stats"]["all_13_independent_flights_champ_vs_meta_v0"]
+    l32_sum = live32["paired_uma_benchmark"]
     dec1, dec2, dec3 = cths["decisions"][0], cths["decisions"][1], cths["decisions"][2]
 
     fig = plt.figure(figsize=(16.5, 6.0), dpi=240)
     gs = fig.add_gridspec(1, 3, width_ratios=[1.12, 1.20, 1.05], wspace=0.31, left=0.055, right=0.975, top=0.81, bottom=0.175)
     fig.suptitle(
-        "Dual-Axis Strict-Ville RSI: ARM64 NEON SIMD Assembly Forensics & Metacognitive Sim-to-Real Transfer",
-        fontsize=13.2,
+        "Zero-Spoiler Dual-Axis RSI: Live 32-Drone Elodin NEON SIMD & Pure-Waveform Sim-to-Real Transfer",
+        fontsize=13.0,
         fontweight="bold",
         color=TEXT,
         x=0.055,
@@ -425,8 +428,8 @@ def build_chart_3_dual_rsi_silicon() -> None:
     fig.text(
         0.055,
         0.895,
-        f"Live gpt-6-luna ({total_calls} calls, ${total_usd:.4f} total) | 3/3 Pure Anytime-Valid Ville PASS (alpha={cths['alpha_spent']:.5f} <= 0.05, 0 fallback) | Ring-0 TCB intact",
-        fontsize=9.0,
+        f"Live gpt-6-luna ({total_calls} calls, ${total_usd:.4f}) | Zero-spoiler pure-waveform RSI ({clust['wins']}/13 flights > Meta v0, p={clust['exact_sign_flip_p']:.5f}) | 3/3 Peek-Free Strict Ville PASS",
+        fontsize=8.9,
         color=MUTED,
         ha="left",
     )
@@ -436,31 +439,33 @@ def build_chart_3_dual_rsi_silicon() -> None:
     style_ax(ax1)
     ch_a = axa["champion"]
     r_asm, e_asm = ch_a["ref_asm"], ch_a["evo_asm"]
-    cats = ["Scalar FP\nInsns", "128-bit NEON\nSIMD Insns", "NEON ALU\nInsns", "4x64MiB UMA\nMean (ns)"]
-    ref_v = [r_asm["scalar_fp_insns"], r_asm["neon_simd_insns"], r_asm["neon_alu_insns"], ch_a["ref_mean_ns"]]
-    evo_v = [e_asm["scalar_fp_insns"], e_asm["neon_simd_insns"], e_asm["neon_alu_insns"], ch_a["evo_mean_ns"]]
+    cats = ["Scalar FP\nInsns", "128-bit NEON\nSIMD Insns", "NEON ALU\nInsns", "Live Elodin 32D\nKernel (ns)"]
+    ref_v = [r_asm["scalar_fp_insns"], r_asm["neon_simd_insns"], r_asm["neon_alu_insns"], l32_sum["kernel_ref_median_ns"]]
+    evo_v = [e_asm["scalar_fp_insns"], e_asm["neon_simd_insns"], e_asm["neon_alu_insns"], l32_sum["kernel_neon_median_ns"]]
     xa = np.arange(len(cats))
     wa = 0.36
-    b_ref = ax1.bar(xa - wa / 2, ref_v, width=wa, color=SLATE, label="Scalar Reference (gen_0)")
-    b_evo = ax1.bar(xa + wa / 2, evo_v, width=wa, color=TEAL, label="NEON SIMD Champion")
+    ax1.bar(xa - wa / 2, ref_v, width=wa, color=SLATE, label="Scalar Reference (gen_0)")
+    ax1.bar(xa + wa / 2, evo_v, width=wa, color=TEAL, label="NEON SIMD Champion")
     for i in range(len(cats)):
         ax1.text(xa[i] - wa / 2, ref_v[i] + 5.0, f"{ref_v[i]:.0f}", ha="center", va="bottom", fontsize=7.4, color=MUTED, fontweight="bold")
         ax1.text(xa[i] + wa / 2, evo_v[i] + 5.0, f"{evo_v[i]:.0f}", ha="center", va="bottom", fontsize=7.4, color=TEAL, fontweight="bold")
     ax1.annotate(
-        f"1.428x UMA (-30.0%)\nScalar FP: 79 -> 0\nNEON: 12.9% -> 67.5%\nVille E1={dec1['e_value']:,.0f} >= 40",
-        xy=(3 + wa / 2, evo_v[3]),
-        xytext=(0.12, 185.0),
-        fontsize=7.3,
+        f"Live 32D Elodin: {l32_sum['kernel_speedup_x']:.2f}x ({l32_sum['kernel_wins']}/12, p={l32_sum['kernel_exact_sign_flip_p']:.4f})\n"
+        f"FFI UMA: {ch_a['speedup_x']:.2f}x | Scalar FP: 79 -> 0\n"
+        f"NEON: 12.9% -> 67.5% | Ville E1={dec1['e_value']:,.0f}",
+        xy=(3 + wa / 2 - 0.14, evo_v[3] - 18.0),
+        xytext=(0.04, 218.0),
+        fontsize=7.0,
         color=SAGE,
         fontweight="bold",
         arrowprops=dict(arrowstyle="->", color=SAGE, lw=1.2),
-        bbox=dict(boxstyle="round,pad=0.30", facecolor=BG, edgecolor=SAGE, alpha=0.95),
+        bbox=dict(boxstyle="round,pad=0.28", facecolor=BG, edgecolor=SAGE, alpha=0.95),
     )
     ax1.set_xticks(xa)
-    ax1.set_xticklabels(cats, fontsize=7.6)
-    ax1.set_ylim(0, 325)
+    ax1.set_xticklabels(cats, fontsize=7.5)
+    ax1.set_ylim(0, 395)
     ax1.set_ylabel("otool -tV Instruction Count / Latency (ns)", fontsize=8.4)
-    ax1.set_title("A. Axis A: 32-Drone NEON SIMD Assembly RSI", fontsize=10.0, loc="left", pad=8)
+    ax1.set_title("A. Axis A: 32-Drone NEON SIMD in Live Elodin", fontsize=10.0, loc="left", pad=8)
     ax1.legend(frameon=False, fontsize=7.4, loc="upper left")
 
     # Panel B: Axis-B Multi-Domain Transfer (Dev, Blind Sealed 6 BBL, Blind Sealed Leica, L5 OOD)
@@ -494,20 +499,20 @@ def build_chart_3_dual_rsi_silicon() -> None:
         ax2.text(bar.get_x() + bar.get_width() / 2, v + 0.014, f"{v:.3f}", ha="center", va="bottom", fontsize=7.4, color=TEAL, fontweight="bold")
     hs = sealed["harness_shift_sealed"]
     ax2.annotate(
-        f"Strict Ville PASS:\nE2(vs gen0)={dec2['e_value']:,.0f} >= 80\nE3(vs M0)={dec3['e_value']:.1f} >= 160\nHARNESS-SHIFT={hs['retention_ratio']:.2f}x",
-        xy=(1 + bw, s_ch[1]),
-        xytext=(1.58, 0.77),
-        fontsize=7.2,
+        f"Zero-Spoiler Pure-Waveform:\nE2(vs gen0)={dec2['e_value']:,.0f} >= 80\nE3(vs M0)={dec3['e_value']:.1f} >= 160\n{clust['wins']}/13 Flights > M0 (p={clust['exact_sign_flip_p']:.5f})\nHARNESS-SHIFT={hs['retention_ratio']:.2f}x",
+        xy=(1 + bw + 0.11, s_ch[1] - 0.02),
+        xytext=(1.60, 0.755),
+        fontsize=6.9,
         color=AMBER,
         fontweight="bold",
         arrowprops=dict(arrowstyle="->", color=AMBER, lw=1.1),
-        bbox=dict(boxstyle="round,pad=0.28", facecolor=BG, edgecolor=AMBER, alpha=0.95),
+        bbox=dict(boxstyle="round,pad=0.26", facecolor=BG, edgecolor=AMBER, alpha=0.95),
     )
     ax2.set_xticks(xd)
     ax2.set_xticklabels(dom_labels, fontsize=7.7)
-    ax2.set_ylim(0.0, 1.02)
-    ax2.set_ylabel("Free-Running Reality Score [0, 1]", fontsize=8.6)
-    ax2.set_title("B. Axis B: Matched-Budget RSI & Blind Sealed Transfer", fontsize=10.0, loc="left", pad=8)
+    ax2.set_ylim(0.0, 1.00)
+    ax2.set_ylabel("Pure Free-Running Waveform Score [0, 1]", fontsize=8.5)
+    ax2.set_title("B. Axis B: Zero-Spoiler RSI & Blind Sealed Transfer", fontsize=10.0, loc="left", pad=8)
     ax2.legend(frameon=False, fontsize=7.2, loc="upper left", ncol=1)
 
     # Panel C: 3-Kernel Cross-Silicon Resource & Formal Verification Gate

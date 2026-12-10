@@ -7,29 +7,29 @@
     "bf_issue14590_f405_sd_stall_l5_ood.npz"
   ],
   "gen_000_scores": [
-    0.4624,
-    0.4704,
-    0.499
+    0.3851,
+    0.4092,
+    0.4386
   ],
   "meta_v0_scores": [
-    0.6677,
-    0.7473,
-    0.7542
+    0.6033,
+    0.6818,
+    0.6903
   ],
   "champion_scores": [
-    0.7281,
-    0.7992,
-    0.8403
+    0.6372,
+    0.703,
+    0.7706
   ],
-  "gen_000_mean": 0.4773,
-  "meta_v0_mean": 0.7231,
-  "champion_mean": 0.7892,
+  "gen_000_mean": 0.411,
+  "meta_v0_mean": 0.6585,
+  "champion_mean": 0.7036,
   "harness_shift_ood": {
-    "dev_delta": 0.2354,
-    "shift_delta": 0.31193,
-    "retention_ratio": 1.325,
+    "dev_delta": 0.2358,
+    "shift_delta": 0.29263,
+    "retention_ratio": 1.241,
     "min_retention_ratio": 0.65,
     "preservation_ok": true
   },
-  "meta_v0_vs_meta_evolved_gain_ood": 0.0661
+  "meta_v0_vs_meta_evolved_gain_ood": 0.0451
 }
