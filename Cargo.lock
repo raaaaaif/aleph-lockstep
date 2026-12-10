@@ -179,6 +179,14 @@ version = "1.0.0"
 dependencies = [
  "libc",
  "lockstep-core",
+ "lockstep-simd",
+]
+
+[[package]]
+name = "lockstep-simd"
+version = "1.0.0"
+dependencies = [
+ "libm",
 ]
 
 [[package]]

@@ -11,9 +11,10 @@ crate-type = ["staticlib"]
 
 [dependencies]
 lockstep-core = { path = "../lockstep-core" }
+lockstep-simd = { path = "../lockstep-simd" }
 
 [profile.release]
-opt-level = "s"
+opt-level = "z"
 lto = true
 codegen-units = 1
 panic = "abort"

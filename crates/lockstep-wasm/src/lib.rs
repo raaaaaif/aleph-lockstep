@@ -36,6 +36,18 @@ pub extern "C" fn wasm_twin_hash_hi() -> u32 {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn wasm_simd_hash_lo() -> u32 {
+    let (h, exact) = lockstep_simd::canonical_batch_selftest_digest(true);
+    if exact { (h & 0xFFFF_FFFF) as u32 } else { 0 }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn wasm_simd_hash_hi() -> u32 {
+    let (h, exact) = lockstep_simd::canonical_batch_selftest_digest(true);
+    if exact { (h >> 32) as u32 } else { 0 }
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn wasm_twin_struct_bytes() -> u32 {
     TcbTwinWrapper::struct_bytes() as u32
 }

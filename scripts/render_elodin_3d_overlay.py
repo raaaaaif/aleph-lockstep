@@ -159,7 +159,7 @@ def build_overlay_db() -> pathlib.Path:
     w = el.World()
     e_real = w.spawn(OverlayDrone(), name="real_quad")
     e_base = w.spawn(OverlayDrone(), name="stock_sitl")
-    e_ch = w.spawn(OverlayDrone(), name="meta_v2")
+    e_ch = w.spawn(OverlayDrone(), name="meta_v1")
     ents = [e_real, e_base, e_ch]
 
     @el.map

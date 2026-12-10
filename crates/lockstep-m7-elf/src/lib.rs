@@ -34,6 +34,14 @@ pub extern "C" fn lockstep_m7_twin_hash() -> u64 {
     TcbTwinWrapper::canonical_selftest_digest()
 }
 
+/// Bit-exact `lockstep-simd` 32-drone 6-DoF batch kernel digest (`ARM64 NEON == Cortex-M7 == WASM32`).
+#[inline(never)]
+#[unsafe(no_mangle)]
+pub extern "C" fn lockstep_m7_simd_hash() -> u64 {
+    let (h, exact) = lockstep_simd::canonical_batch_selftest_digest(true);
+    if exact { h } else { 0 }
+}
+
 /// Verify `pack_fdm_fast` matches `reference_pack_fdm` bit-for-bit on Cortex-M7 (returns 1 if exact, 0 else).
 #[inline(never)]
 #[unsafe(no_mangle)]

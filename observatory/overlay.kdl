@@ -1,11 +1,11 @@
-// Auto-generated from Users/raaifbokhari/.gemini/antigravity/scratch/aleph-lockstep/observatory/schematic.py
+// Auto-generated from observatory/schematic.py
 coordinate frame=ENU
 hsplit {
-    viewport name="Real Quadcopter (Teal) vs. Stock SITL (Coral) vs. Meta v2 Twin (Amber)" fov=48.0 pos="real_quad.world_pos + (0,0,0,0, -3.2,-3.2,2.1)" look_at=real_quad.world_pos show_grid=#true active=#true share=0.6
+    viewport name="Real Quadcopter (Teal) vs. Stock SITL (Coral) vs. Meta v1 Twin (Amber)" fov=48.0 pos="real_quad.world_pos + (0,0,0,0, -3.2,-3.2,2.1)" look_at=real_quad.world_pos show_grid=#true active=#true share=0.6
     vsplit share=0.4 {
-        graph "real_quad.roll_dps, stock_sitl.roll_dps, meta_v2.roll_dps" name="Roll Rate (deg/s) - Real vs. Stock vs. Meta v2"
-        graph "real_quad.pitch_dps, stock_sitl.pitch_dps, meta_v2.pitch_dps" name="Pitch Rate (deg/s) - Real vs. Stock vs. Meta v2"
-        graph "stock_sitl.err_dps, meta_v2.err_dps" name="Instantaneous 3-Axis Rate Error (deg/s) - Stock vs. Meta v2"
+        graph "real_quad.roll_dps, stock_sitl.roll_dps, meta_v1.roll_dps" name="Roll Rate (deg/s) - Real vs. Stock vs. Meta v1"
+        graph "real_quad.pitch_dps, stock_sitl.pitch_dps, meta_v1.pitch_dps" name="Pitch Rate (deg/s) - Real vs. Stock vs. Meta v1"
+        graph "stock_sitl.err_dps, meta_v1.err_dps" name="Instantaneous 3-Axis Rate Error (deg/s) - Stock vs. Meta v1"
     }
 }
 object_3d real_quad.world_pos {
@@ -24,11 +24,11 @@ object_3d stock_sitl.world_pos {
 line_3d stock_sitl.world_pos line_width=3.0 perspective=#false {
     color 223 94 75 235
 }
-object_3d meta_v2.world_pos {
+object_3d meta_v1.world_pos {
     box x=0.46 y=0.46 z=0.09 {
         color 227 160 56 235
     }
 }
-line_3d meta_v2.world_pos line_width=3.0 perspective=#false {
+line_3d meta_v1.world_pos line_width=3.0 perspective=#false {
     color 227 160 56 235
 }

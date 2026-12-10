@@ -37,10 +37,13 @@ def main() -> None:
 
     files = {
         "roofline": "roofline_8khz.json",
+        "real_bf": "real_bf_shm_roofline.json",
         "witness": "witness_race_vs_shm.json",
         "hitl": "hitl_protocol_audit.json",
         "reality": "reality_gap_baseline.json",
+        "live_closure": "live_sitl_reality_closure.json",
         "foundry": "foundry_precommit_audit.json",
+        "axis_a_simd": "axis_a_neon_simd_rsi.json",
         "rsi": "dual_axis_rsi_campaign.json",
         "sealed": "sealed_reality_eval.json",
         "l5": "l5_ood_eval.json",

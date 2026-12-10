@@ -20,4 +20,12 @@ name = "lockstep-m7-elf"
 version = "1.0.0"
 dependencies = [
  "lockstep-core",
+ "lockstep-simd",
+]
+
+[[package]]
+name = "lockstep-simd"
+version = "1.0.0"
+dependencies = [
+ "libm",
 ]

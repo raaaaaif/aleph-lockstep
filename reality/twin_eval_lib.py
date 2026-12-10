@@ -45,6 +45,8 @@ def load_hook_cdll(dylib_path: pathlib.Path) -> ctypes.CDLL:
     lib.aleph_twin_selftest_digest.restype = ctypes.c_uint64
     lib.aleph_l4v6_selftest_digest.argtypes = []
     lib.aleph_l4v6_selftest_digest.restype = ctypes.c_uint64
+    lib.aleph_batch_kernel_selftest_digest.argtypes = []
+    lib.aleph_batch_kernel_selftest_digest.restype = ctypes.c_uint64
     lib.aleph_twin_struct_bytes.argtypes = []
     lib.aleph_twin_struct_bytes.restype = ctypes.c_size_t
     lib.aleph_twin_eval_batch.argtypes = [

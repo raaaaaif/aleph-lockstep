@@ -21,7 +21,9 @@ use lockstep_core::fast_marshal::{
     FDM_SIZE, RC_CENTER, RC_SIZE, SERVO_SIZE, pack_fdm_fast, pack_rc_fast, reference_pack_fdm,
     unpack_servo_fast,
 };
-use lockstep_core::shm_proto::{SHM_MAGIC, SHM_SLOT_BYTES, ShmLockstepSlot};
+use lockstep_core::shm_proto::{
+    Packed64Slot, SHM_MAGIC, SHM_PACKED64_BYTES, SHM_SLOT_BYTES, ShmLockstepSlot,
+};
 use lockstep_core::twin_types::{TcbTwinWrapper, TwinStepInput, TwinStepOutput};
 use lockstep_core::types::{GuardSample, KernelConfig, MekfSample};
 
@@ -228,6 +230,10 @@ enum Transport {
         slot: *mut ShmLockstepSlot,
         seq: u64,
     },
+    ShmPacked64 {
+        slot: *mut Packed64Slot,
+        seq: u64,
+    },
     Replay,
 }
 
@@ -275,6 +281,7 @@ struct LockstepHookState {
     warmup_skip_metrics: u64,
     scripted_native: bool,
     enable_guard: bool,
+    min_tick_ns: u64,
     freq_hz: u64,
     stats_path: Option<PathBuf>,
     cols: [usize; 6],
@@ -307,6 +314,7 @@ impl LockstepHookState {
         let dt_s: f64 = env_or("ALEPH_LS_DT_S", 1.0f64 / 8000.0)?;
         let warmup_s: f64 = env_or("ALEPH_LS_WARMUP_S", if is_shm { 0.0f64 } else { 0.5f64 })?;
         let warmup_packets = (warmup_s / dt_s) as u64;
+        let min_tick_ns: u64 = env_or("ALEPH_LS_MIN_TICK_NS", 0u64)?;
         let warmup_skip_metrics: u64 = env_or("ALEPH_LS_SKIP_METRICS_TICKS", 2000u64)?;
         let scripted_native = env_or("ALEPH_LS_SCRIPTED", 1u8)? != 0;
         let enable_guard = env_or("ALEPH_LS_INLINE_GUARD", 1u8)? != 0;
@@ -326,7 +334,15 @@ impl LockstepHookState {
         } else if is_shm {
             let shm_file = std::env::var("ALEPH_LS_SHM_PATH")
                 .map_err(|_| "ALEPH_LS_SHM_PATH is required for aleph_shm_lockstep_step")?;
-            let map_len = (n_rows * SHM_SLOT_BYTES).max(4096);
+            let packed64 = std::env::var("ALEPH_LS_SHM_PACKED64")
+                .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+                .unwrap_or(false);
+            let slot_sz = if packed64 {
+                SHM_PACKED64_BYTES
+            } else {
+                SHM_SLOT_BYTES
+            };
+            let map_len = (n_rows * slot_sz).max(4096);
             let file = OpenOptions::new()
                 .read(true)
                 .write(true)
@@ -347,15 +363,27 @@ impl LockstepHookState {
             }
             let base = ptr.cast::<u8>();
             for r in 0..n_rows {
-                let slot = unsafe { base.add(r * SHM_SLOT_BYTES).cast::<ShmLockstepSlot>() };
-                let magic = unsafe { (*slot).req_hdr.magic.load(Ordering::Acquire) };
-                if magic != SHM_MAGIC {
-                    return Err(format!("SHM slot {r} bad magic 0x{magic:x}"));
+                if packed64 {
+                    let slot = unsafe { base.add(r * SHM_PACKED64_BYTES).cast::<Packed64Slot>() };
+                    let magic = unsafe { (*slot).magic.load(Ordering::Acquire) };
+                    if magic != SHM_MAGIC {
+                        return Err(format!("SHM packed64 slot {r} bad magic 0x{magic:x}"));
+                    }
+                    rows.push(SyncRow(UnsafeCell::new(Self::empty_row(
+                        Transport::ShmPacked64 { slot, seq: 0 },
+                        0,
+                    ))));
+                } else {
+                    let slot = unsafe { base.add(r * SHM_SLOT_BYTES).cast::<ShmLockstepSlot>() };
+                    let magic = unsafe { (*slot).req_hdr.magic.load(Ordering::Acquire) };
+                    if magic != SHM_MAGIC {
+                        return Err(format!("SHM slot {r} bad magic 0x{magic:x}"));
+                    }
+                    rows.push(SyncRow(UnsafeCell::new(Self::empty_row(
+                        Transport::Shm { slot, seq: 0 },
+                        0,
+                    ))));
                 }
-                rows.push(SyncRow(UnsafeCell::new(Self::empty_row(
-                    Transport::Shm { slot, seq: 0 },
-                    0,
-                ))));
             }
             shm_map = Some(ShmMap {
                 ptr: base,
@@ -446,6 +474,7 @@ impl LockstepHookState {
             warmup_skip_metrics,
             scripted_native,
             enable_guard,
+            min_tick_ns,
             freq_hz,
             stats_path,
             cols,
@@ -566,6 +595,33 @@ impl LockstepHookState {
                         col_slice(ch, row).copy_from_slice(&servo_buf);
                     }
                 }
+                Transport::ShmPacked64 { slot, seq } => {
+                    let next_seq = *seq + 1;
+                    let s = unsafe { &mut **slot };
+                    s.fdm.copy_from_slice(&fdm_buf);
+                    s.rc.copy_from_slice(&rc_buf);
+                    s.sim_tick.store(step.tick, Ordering::Relaxed);
+                    s.req_seq.store(next_seq, Ordering::Release);
+
+                    let deadline = Instant::now() + Duration::from_millis(500);
+                    let mut spins = 0u32;
+                    while s.resp_seq.load(Ordering::Acquire) < next_seq {
+                        core::hint::spin_loop();
+                        spins = spins.wrapping_add(1);
+                        if spins & 0x3FFF == 0 && Instant::now() > deadline {
+                            return Err(format!(
+                                "SHM packed64 worker timeout row {row} tick {}",
+                                step.tick
+                            ));
+                        }
+                    }
+                    servo_buf.copy_from_slice(&s.servo);
+                    fc_compute_ticks = s.fc_compute_cntvct.load(Ordering::Relaxed);
+                    *seq = next_seq;
+                    if let Some(ch) = self.reply_ch {
+                        col_slice(ch, row).copy_from_slice(&servo_buf);
+                    }
+                }
                 Transport::Replay => {
                     if let Some(ch) = self.reply_ch {
                         servo_buf.copy_from_slice(col_slice(ch, row));
@@ -629,6 +685,11 @@ impl LockstepHookState {
                 write_u16_arr(scripted_rc(sim_t, false), col_slice(self.cols[4], row));
             }
             let t_end = hw_ticks();
+            if self.min_tick_ns > 0 {
+                while ticks_to_ns(hw_ticks().wrapping_sub(t_entry), self.freq_hz) < self.min_tick_ns {
+                    core::hint::spin_loop();
+                }
+            }
 
             if record_phase {
                 r.marshal.push_ns(ticks_to_ns(t_after_marshal.wrapping_sub(t_entry), self.freq_hz));
@@ -950,4 +1011,300 @@ pub unsafe extern "C" fn aleph_twin_eval_baseline_batch(
         h = h.wrapping_mul(0x0000_0100_0000_01b3);
     }
     h
+}
+
+/// Apple Silicon M-series (128 B L1/L2 cache lines) vs. x86-64 (64 B cache lines)
+/// multi-core concurrent atomic write false-sharing microbenchmark (`CNTVCT_EL0`).
+/// Spawns `n_threads` concurrent OS threads each performing `iters` atomic fetch_add(Release)
+/// operations on a slot at `tid * stride_bytes`. Returns mean ns/op across all threads.
+#[unsafe(no_mangle)]
+pub extern "C" fn aleph_bench_cacheline_coherency(
+    n_threads: u32,
+    stride_bytes: u32,
+    iters: u32,
+) -> f64 {
+    use std::sync::{Arc, Barrier};
+    let n = (n_threads as usize).clamp(1, 16);
+    let stride = (stride_bytes as usize).max(8);
+    let total_bytes = (n * stride).max(4096);
+    let words = total_bytes.div_ceil(8);
+    let arena = Arc::new(
+        (0..words)
+            .map(|_| std::sync::atomic::AtomicU64::new(0))
+            .collect::<Vec<_>>(),
+    );
+    let bar = Arc::new(Barrier::new(n));
+    let freq = hw_freq_hz();
+    let word_stride = stride / 8;
+
+    let mut handles = Vec::with_capacity(n);
+    for tid in 0..n {
+        let a = arena.clone();
+        let b = bar.clone();
+        handles.push(thread::spawn(move || {
+            let idx = tid * word_stride;
+            b.wait();
+            let t0 = hw_ticks();
+            for _ in 0..iters {
+                a[idx].fetch_add(1, Ordering::AcqRel);
+            }
+            let t1 = hw_ticks();
+            ticks_to_ns(t1.wrapping_sub(t0), freq) as f64 / (iters.max(1) as f64)
+        }));
+    }
+    let sum: f64 = handles.into_iter().map(|h| h.join().unwrap_or(0.0)).sum();
+    sum / (n as f64)
+}
+
+// --- Axis-A Computer Architecture RSI: 8-Drone NEON SIMD Batch Kernel Exports ---
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub unsafe extern "C" fn aleph_batch_kernel_ref_entry(
+    inputs: *const lockstep_simd::BatchDroneIn,
+    outputs: *mut lockstep_simd::BatchDroneOut,
+) {
+    let inp = unsafe { &*(inputs as *const [lockstep_simd::BatchDroneIn; lockstep_simd::BATCH_DRONES]) };
+    let out = unsafe { &mut *(outputs as *mut [lockstep_simd::BatchDroneOut; lockstep_simd::BATCH_DRONES]) };
+    lockstep_simd::reference_batch_step_32(inp, out);
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub unsafe extern "C" fn aleph_batch_kernel_evolved_entry(
+    inputs: *const lockstep_simd::BatchDroneIn,
+    outputs: *mut lockstep_simd::BatchDroneOut,
+) {
+    let inp = unsafe { &*(inputs as *const [lockstep_simd::BatchDroneIn; lockstep_simd::BATCH_DRONES]) };
+    let out = unsafe { &mut *(outputs as *mut [lockstep_simd::BatchDroneOut; lockstep_simd::BATCH_DRONES]) };
+    lockstep_simd::evolved_batch_step_32(inp, out);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn aleph_batch_kernel_selftest_digest() -> u64 {
+    let (h, exact) = lockstep_simd::canonical_batch_selftest_digest(true);
+    if exact { h } else { 0 }
+}
+
+/// Cryptographic 0-bit differential verification (2,000 ticks x 8 drones = 3.71 MB) +
+/// interleaved paired 4x64 MiB UMA microbenchmark (`CNTVCT_EL0`) returning per-trial ns/batch.
+#[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn aleph_bench_batch_kernel_uma(
+    trials: u32,
+    batches_per_trial: u32,
+    contend_threads: u32,
+    out_ref_ns: *mut f64,
+    out_evo_ns: *mut f64,
+    out_bit_exact: *mut u32,
+    out_mm_tick: *mut u32,
+    out_mm_drone: *mut u32,
+    out_mm_byte: *mut u32,
+    out_left_byte: *mut u32,
+    out_right_byte: *mut u32,
+) -> i32 {
+    use lockstep_simd::{BATCH_DRONES, BatchDroneIn, BatchDroneOut, FDM_SIZE, RC_SIZE, SERVO_SIZE};
+    use std::sync::Arc;
+    use std::sync::atomic::AtomicBool;
+
+    let mut inp = [BatchDroneIn::zeroed(); BATCH_DRONES];
+    let mut out_ref = [BatchDroneOut::zeroed(); BATCH_DRONES];
+    let mut out_evo = [BatchDroneOut::zeroed(); BATCH_DRONES];
+
+    // 1. Strict 0-bit differential equivalence across 2,000 ticks x 8 drones = 3,712,000 bytes
+    let mut bit_exact: u32 = 1;
+    let mut mm_tick: u32 = 0;
+    let mut mm_drone: u32 = 0;
+    let mut mm_byte: u32 = 0;
+    let mut left_b: u32 = 0;
+    let mut right_b: u32 = 0;
+
+    'verify: for tick in 0u32..2000u32 {
+        for (d, slot) in inp.iter_mut().enumerate() {
+            let kf = ((tick as usize) * 8 + d + 1) as f64;
+            let ts = (tick as f64) * 0.000125;
+            let qx = 0.013 * ((d as f64) - 3.5) + 0.0002 * ((tick & 31) as f64);
+            let qy = -0.019 * (((tick & 15) as f64) - 7.5) * 0.1;
+            let qz = 0.017 * ((d as f64) - 2.0);
+            let qw = 0.997 - 0.00013 * (d as f64);
+            let s0 = (0.21 + 0.0023 * (kf % 113.0)) as f32;
+            let s1 = (0.31 + 0.0017 * (kf % 89.0)) as f32;
+            let s2 = (0.27 + 0.0019 * (kf % 97.0)) as f32;
+            let s3 = (0.35 + 0.0011 * (kf % 73.0)) as f32;
+            let mut srv = [0u8; SERVO_SIZE];
+            srv[0..4].copy_from_slice(&s0.to_le_bytes());
+            srv[4..8].copy_from_slice(&s1.to_le_bytes());
+            srv[8..12].copy_from_slice(&s2.to_le_bytes());
+            srv[12..16].copy_from_slice(&s3.to_le_bytes());
+            *slot = BatchDroneIn {
+                timestamp_s: ts,
+                accel_lin: [0.15 * (d as f64), -0.25 + 0.001 * kf, 0.40 + 0.005 * (tick as f64)],
+                gyro_flu: [0.5 * (d as f64), -0.35, 0.12 * ((tick & 7) as f64)],
+                world_pos: [qx, qy, qz, qw, 1.5 * (d as f64), -0.4 * (d as f64), 2.0 + 0.01 * kf],
+                world_vel: [0.5, -0.3, 0.1, 2.0 + 0.1 * (d as f64), -1.0, 0.25],
+                rc6: [
+                    1500 + ((d * 7) as u16),
+                    1500 - ((d * 5) as u16),
+                    1400 + ((tick & 63) as u16),
+                    1500,
+                    1800,
+                    1800,
+                ],
+                servo_raw: srv,
+            };
+        }
+
+        unsafe {
+            aleph_batch_kernel_ref_entry(inp.as_ptr(), out_ref.as_mut_ptr());
+            aleph_batch_kernel_evolved_entry(inp.as_ptr(), out_evo.as_mut_ptr());
+        }
+
+        for d in 0..BATCH_DRONES {
+            for b in 0..FDM_SIZE {
+                if out_ref[d].fdm[b] != out_evo[d].fdm[b] {
+                    bit_exact = 0;
+                    mm_tick = tick;
+                    mm_drone = d as u32;
+                    mm_byte = b as u32;
+                    left_b = out_ref[d].fdm[b] as u32;
+                    right_b = out_evo[d].fdm[b] as u32;
+                    break 'verify;
+                }
+            }
+            for b in 0..RC_SIZE {
+                if out_ref[d].rc[b] != out_evo[d].rc[b] {
+                    bit_exact = 0;
+                    mm_tick = tick;
+                    mm_drone = d as u32;
+                    mm_byte = (FDM_SIZE + b) as u32;
+                    left_b = out_ref[d].rc[b] as u32;
+                    right_b = out_evo[d].rc[b] as u32;
+                    break 'verify;
+                }
+            }
+            for m in 0..4 {
+                if out_ref[d].motors[m].to_bits() != out_evo[d].motors[m].to_bits() {
+                    bit_exact = 0;
+                    mm_tick = tick;
+                    mm_drone = d as u32;
+                    mm_byte = (FDM_SIZE + RC_SIZE + m * 8) as u32;
+                    left_b = (out_ref[d].motors[m].to_bits() & 0xFF) as u32;
+                    right_b = (out_evo[d].motors[m].to_bits() & 0xFF) as u32;
+                    break 'verify;
+                }
+                if out_ref[d].thrust_n[m].to_bits() != out_evo[d].thrust_n[m].to_bits() {
+                    bit_exact = 0;
+                    mm_tick = tick;
+                    mm_drone = d as u32;
+                    mm_byte = (FDM_SIZE + RC_SIZE + 32 + m * 8) as u32;
+                    left_b = (out_ref[d].thrust_n[m].to_bits() & 0xFF) as u32;
+                    right_b = (out_evo[d].thrust_n[m].to_bits() & 0xFF) as u32;
+                    break 'verify;
+                }
+            }
+        }
+    }
+
+    // 2. Live N x 64 MiB UMA memory-bandwidth contention + interleaved paired A/B timing
+    let stop = Arc::new(AtomicBool::new(false));
+    let mut handles = Vec::new();
+    for _ in 0..contend_threads {
+        let st = stop.clone();
+        handles.push(thread::spawn(move || {
+            let mut mem = vec![0u8; 64 * 1024 * 1024];
+            let mut idx = 0usize;
+            while !st.load(Ordering::Relaxed) {
+                for _ in 0..2048 {
+                    mem[idx] = mem[idx].wrapping_add(1);
+                    idx = (idx + 128) & ((64 * 1024 * 1024) - 1);
+                }
+            }
+            std::hint::black_box(mem[0]);
+        }));
+    }
+    if contend_threads > 0 {
+        thread::sleep(Duration::from_millis(80));
+    }
+
+    let freq = hw_freq_hz();
+    let n_trials = trials as usize;
+    let n_batches = batches_per_trial.max(1) as usize;
+    // Warmup both kernels into I-cache
+    for _ in 0..256 {
+        unsafe {
+            aleph_batch_kernel_ref_entry(std::hint::black_box(inp.as_ptr()), out_ref.as_mut_ptr());
+            aleph_batch_kernel_evolved_entry(std::hint::black_box(inp.as_ptr()), out_evo.as_mut_ptr());
+        }
+        std::hint::black_box((&out_ref, &out_evo));
+    }
+
+    for t in 0..n_trials {
+        let run_ref = |inp: &[BatchDroneIn; BATCH_DRONES], out: &mut [BatchDroneOut; BATCH_DRONES]| -> f64 {
+            let t0 = hw_ticks();
+            for _ in 0..n_batches {
+                unsafe {
+                    aleph_batch_kernel_ref_entry(std::hint::black_box(inp.as_ptr()), out.as_mut_ptr());
+                }
+                std::hint::black_box(out.as_ptr());
+            }
+            let t1 = hw_ticks();
+            (ticks_to_ns(t1.wrapping_sub(t0), freq) as f64) / (n_batches as f64)
+        };
+        let run_evo = |inp: &[BatchDroneIn; BATCH_DRONES], out: &mut [BatchDroneOut; BATCH_DRONES]| -> f64 {
+            let t0 = hw_ticks();
+            for _ in 0..n_batches {
+                unsafe {
+                    aleph_batch_kernel_evolved_entry(std::hint::black_box(inp.as_ptr()), out.as_mut_ptr());
+                }
+                std::hint::black_box(out.as_ptr());
+            }
+            let t1 = hw_ticks();
+            (ticks_to_ns(t1.wrapping_sub(t0), freq) as f64) / (n_batches as f64)
+        };
+
+        let (r_ns, e_ns) = if t % 2 == 0 {
+            let r = run_ref(&inp, &mut out_ref);
+            let e = run_evo(&inp, &mut out_evo);
+            (r, e)
+        } else {
+            let e = run_evo(&inp, &mut out_evo);
+            let r = run_ref(&inp, &mut out_ref);
+            (r, e)
+        };
+        unsafe {
+            if !out_ref_ns.is_null() {
+                *out_ref_ns.add(t) = r_ns;
+            }
+            if !out_evo_ns.is_null() {
+                *out_evo_ns.add(t) = e_ns;
+            }
+        }
+    }
+
+    stop.store(true, Ordering::Relaxed);
+    for h in handles {
+        let _ = h.join();
+    }
+
+    unsafe {
+        if !out_bit_exact.is_null() {
+            *out_bit_exact = bit_exact;
+        }
+        if !out_mm_tick.is_null() {
+            *out_mm_tick = mm_tick;
+        }
+        if !out_mm_drone.is_null() {
+            *out_mm_drone = mm_drone;
+        }
+        if !out_mm_byte.is_null() {
+            *out_mm_byte = mm_byte;
+        }
+        if !out_left_byte.is_null() {
+            *out_left_byte = left_b;
+        }
+        if !out_right_byte.is_null() {
+            *out_right_byte = right_b;
+        }
+    }
+    0
 }

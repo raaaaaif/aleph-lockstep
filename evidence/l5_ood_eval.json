@@ -12,24 +12,24 @@
     0.499
   ],
   "meta_v0_scores": [
-    0.4748,
-    0.5091,
-    0.5142
+    0.6677,
+    0.7473,
+    0.7542
   ],
   "champion_scores": [
-    0.6663,
-    0.7052,
-    0.7501
+    0.7281,
+    0.7992,
+    0.8403
   ],
   "gen_000_mean": 0.4773,
-  "meta_v0_mean": 0.4994,
-  "champion_mean": 0.7072,
+  "meta_v0_mean": 0.7231,
+  "champion_mean": 0.7892,
   "harness_shift_ood": {
-    "dev_delta": 0.149,
-    "shift_delta": 0.22993,
-    "retention_ratio": 1.543,
+    "dev_delta": 0.2354,
+    "shift_delta": 0.31193,
+    "retention_ratio": 1.325,
     "min_retention_ratio": 0.65,
     "preservation_ok": true
   },
-  "meta_v0_vs_meta_evolved_gain_ood": 0.2078
+  "meta_v0_vs_meta_evolved_gain_ood": 0.0661
 }

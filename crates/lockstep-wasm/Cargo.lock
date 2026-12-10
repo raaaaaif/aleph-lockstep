@@ -16,8 +16,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "lockstep-simd"
+version = "1.0.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "lockstep-wasm"
 version = "1.0.0"
 dependencies = [
  "lockstep-core",
+ "lockstep-simd",
 ]

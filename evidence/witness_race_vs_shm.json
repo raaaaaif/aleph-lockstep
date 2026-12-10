@@ -78,5 +78,21 @@
         "first_mismatch": null
       }
     }
+  },
+  "real_betaflight_2026_6_1_shm_20x_64k": {
+    "firmware": "real_betaflight_2026_6_1_c",
+    "repeats": 20,
+    "ticks_per_repeat": 64000,
+    "total_ticks_verified": 1280000,
+    "unique_roots": 1,
+    "mismatched_repeats": 0,
+    "root_hash": "29e0a64edb09b8a74286296ce9797c28ab8ca2d34be915b2a8f64fef754f7b78",
+    "offline_replay": {
+      "ticks": 16000,
+      "bytes": 4160000,
+      "first_mismatch": null,
+      "wall_s": 0.022,
+      "rt_factor": 90.96
+    }
   }
 }

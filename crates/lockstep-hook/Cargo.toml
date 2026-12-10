@@ -8,4 +8,5 @@ crate-type = ["cdylib"]
 
 [dependencies]
 lockstep-core = { path = "../lockstep-core" }
+lockstep-simd = { path = "../lockstep-simd" }
 libc = "0.2"

@@ -1,0 +1,497 @@
+diff --git a/src/main/main.c b/src/main/main.c
+index 9e026d2..a50618b 100644
+--- a/src/main/main.c
++++ b/src/main/main.c
+@@ -148,6 +148,9 @@ void FAST_CODE run(void)
+ {
+     while (true) {
+         scheduler();
++#if defined(SITL_BUILD) || defined(ENABLE_SIMULATOR)
++        sitlShmEnsureReply();
++#endif
+ 
+ #if defined(RUN_LOOP_DELAY_US) && RUN_LOOP_DELAY_US > 0
+         delayMicroseconds_real(RUN_LOOP_DELAY_US);
+diff --git a/src/main/scheduler/scheduler.c b/src/main/scheduler/scheduler.c
+index eace67b..28a6120 100644
+--- a/src/main/scheduler/scheduler.c
++++ b/src/main/scheduler/scheduler.c
+@@ -537,6 +537,24 @@ FAST_CODE void scheduler(void)
+ #if defined(UNIT_TEST)
+         lastTargetCycles = clockMicrosToCycles(gyroTask->lastExecutedAtUs);
+ #endif
++#if ENABLE_SIMULATOR_GYROPID_SYNC
++        // In gyro/PID lockstep the FDM packet is the gyro data-ready event and the
++        // only trigger for one gyro/filter/PID/mixer iteration. lockMainPID()
++        // trylocks mainLoopLock, which the UDP receive thread releases at the end
++        // of updateState() once a full packet is published, so a successful trylock
++        // means exactly one fresh sample. Anchor the cycle bookkeeping to the
++        // present so the non-realtime guard below sees a full gyro-period window.
++        lastTargetCycles = nowCycles;
++        nextTargetCycles = nowCycles + desiredPeriodCycles;
++        schedLoopRemainingCycles = desiredPeriodCycles;
++        const bool runRealtimeGroup = (lockMainPID() == 0);
++        if (runRealtimeGroup) {
++            nowCycles = getCycleCounter();
++            lastTargetCycles = nowCycles;
++            nextTargetCycles = nowCycles + desiredPeriodCycles;
++            schedLoopRemainingCycles = desiredPeriodCycles;
++        }
++#else
+         nextTargetCycles = lastTargetCycles + desiredPeriodCycles;
+         schedLoopRemainingCycles = cmpTimeCycles(nextTargetCycles, nowCycles);
+ 
+@@ -557,7 +575,11 @@ FAST_CODE void scheduler(void)
+         }
+ 
+         // Once close to the timing boundary, poll for it's arrival
+-        if (schedLoopRemainingCycles < schedLoopStartCycles) {
++        const bool runRealtimeGroup = schedLoopRemainingCycles < schedLoopStartCycles;
++#endif
++
++        if (runRealtimeGroup) {
++#if !ENABLE_SIMULATOR_GYROPID_SYNC
+             if (schedLoopStartCycles > schedLoopStartMinCycles) {
+                 schedLoopStartCycles -= schedLoopStartDeltaDownCycles;
+             }
+@@ -566,6 +588,7 @@ FAST_CODE void scheduler(void)
+                 nowCycles = getCycleCounter();
+                 schedLoopRemainingCycles = cmpTimeCycles(nextTargetCycles, nowCycles);
+             }
++#endif
+ #endif
+             currentTimeUs = micros();
+             taskExecutionTimeUs += schedulerExecuteTask(gyroTask, currentTimeUs);
+diff --git a/src/platform/SIMULATOR/sitl.c b/src/platform/SIMULATOR/sitl.c
+index ee216ef..5227fca 100644
+--- a/src/platform/SIMULATOR/sitl.c
++++ b/src/platform/SIMULATOR/sitl.c
+@@ -20,13 +20,18 @@
+ 
+ #include <stdbool.h>
+ #include <stdint.h>
++#include <stdatomic.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <math.h>
+ #include <string.h>
+ 
+ #include <errno.h>
++#include <fcntl.h>
++#include <sys/mman.h>
++#include <sys/stat.h>
+ #include <time.h>
++#include <unistd.h>
+ 
+ #include "common/maths.h"
+ 
+@@ -109,6 +114,93 @@ static pthread_mutex_t mainLoopLock;
+ static char simulator_ip[32] = "127.0.0.1";
+ 
+ static const char *configFilePath = NULL;
++static const char *customEepromPath = NULL;
++
++// --- Aleph-Lockstep Wait-Free 128 B SHM Lockstep & 64 B False-Sharing Ablation ---
++#define ALEPH_SHM_MAGIC 0x414C4550484C5331ULL // "ALEPHLS1"
++
++typedef struct __attribute__((aligned(128))) {
++    _Atomic uint64_t magic;
++    _Atomic uint64_t req_seq;
++    _Atomic uint64_t shutdown;
++    _Atomic uint64_t sim_tick;
++    _Atomic uint64_t sim_tx_cntvct;
++    uint8_t _pad[88];
++} aleph_req_hdr_t;
++
++typedef struct __attribute__((aligned(128))) {
++    uint8_t fdm[144];
++    uint8_t rc[40];
++    uint8_t _pad[72];
++} aleph_req_payload_t;
++
++typedef struct __attribute__((aligned(128))) {
++    _Atomic uint64_t resp_seq;
++    _Atomic uint64_t fc_compute_cntvct;
++    _Atomic uint64_t fc_rx_cntvct;
++    uint8_t servo[16];
++    uint8_t _pad[88];
++} aleph_resp_block_t;
++
++typedef struct __attribute__((aligned(128))) {
++    aleph_req_hdr_t req_hdr;
++    aleph_req_payload_t payload;
++    aleph_resp_block_t resp;
++} aleph_shm_slot_t;
++
++// Packed 64 B false-sharing control layout: req_seq (off 8) & resp_seq/servo (off 32..64)
++// intentionally collide inside the SAME 128 B Apple Silicon cache line.
++typedef struct __attribute__((aligned(64))) {
++    _Atomic uint64_t magic;
++    _Atomic uint64_t req_seq;
++    _Atomic uint64_t shutdown;
++    _Atomic uint64_t sim_tick;
++    _Atomic uint64_t resp_seq;
++    _Atomic uint64_t fc_compute_cntvct;
++    uint8_t servo[16];
++    uint8_t fdm[144];
++    uint8_t rc[40];
++    uint8_t _pad[8];
++} aleph_packed64_slot_t;
++
++STATIC_ASSERT(sizeof(aleph_shm_slot_t) == 512, aleph_shm_slot_must_be_512_bytes);
++STATIC_ASSERT(sizeof(aleph_packed64_slot_t) == 256, aleph_packed64_slot_must_be_256_bytes);
++STATIC_ASSERT(sizeof(fdm_packet) == 144, fdm_packet_must_be_144_bytes);
++STATIC_ASSERT(sizeof(rc_packet) == 40, rc_packet_must_be_40_bytes);
++STATIC_ASSERT(sizeof(servo_packet) == 16, servo_packet_must_be_16_bytes);
++
++static const char *shmPath = NULL;
++static int shmSlotIndex = 0;
++static bool shmPacked64 = false;
++static bool shmMode = false;
++static aleph_shm_slot_t *shmSlot128 = NULL;
++static aleph_packed64_slot_t *shmSlot64 = NULL;
++static uint64_t shmSeenSeq = 0;
++static bool shmPendingStep = false;
++static bool shmFirstPacket = false;
++static uint64_t shmBootUs = 1000;
++static uint64_t shmSimTimeUs = 5000000ULL;
++static uint64_t shmStepStartTicks = 0;
++
++static inline uint64_t sitl_hw_ticks(void)
++{
++#if defined(__aarch64__)
++    uint64_t val;
++    __asm__ __volatile__("mrs %0, cntvct_el0" : "=r"(val));
++    return val;
++#else
++    return 0;
++#endif
++}
++
++static inline void sitl_cpu_relax(void)
++{
++#if defined(__aarch64__)
++    __asm__ __volatile__("yield" ::: "memory");
++#else
++    __asm__ __volatile__("" ::: "memory");
++#endif
++}
+ 
+ // GPX track logging for post-flight visualisation (enabled with --gpx)
+ static FILE *gpxTrackFile = NULL;
+@@ -226,6 +318,15 @@ int targetParseArgs(int argc, char * argv[])
+             simulator_ip[sizeof(simulator_ip) - 1] = '\0';
+         } else if (strcmp(argv[i], "--gpx") == 0) {
+             gpxEnabled = true;
++        } else if (strcmp(argv[i], "--shm") == 0 && i + 1 < argc) {
++            shmPath = argv[++i];
++            shmMode = true;
++        } else if (strcmp(argv[i], "--shm-slot") == 0 && i + 1 < argc) {
++            shmSlotIndex = atoi(argv[++i]);
++        } else if (strcmp(argv[i], "--shm-packed64") == 0) {
++            shmPacked64 = true;
++        } else if (strcmp(argv[i], "--eeprom") == 0 && i + 1 < argc) {
++            customEepromPath = argv[++i];
+         } else {
+             fprintf(stderr, "[SITL] Unknown argument: %s (use --help for usage)\n", argv[i]);
+             exit(1);
+@@ -258,9 +359,66 @@ const char *targetGetConfigFile(void)
+ 
+ int timeval_sub(struct timespec *result, struct timespec *x, struct timespec *y);
+ 
++static void updateStateShm(const fdm_packet *pkt);
++
+ int lockMainPID(void)
+ {
+-    return pthread_mutex_trylock(&mainLoopLock);
++    if (!shmMode) {
++        return pthread_mutex_trylock(&mainLoopLock);
++    }
++
++    if (shmPendingStep) {
++        return -1;
++    }
++
++    _Atomic uint64_t *req_ptr = shmPacked64 ? &shmSlot64->req_seq : &shmSlot128->req_hdr.req_seq;
++    _Atomic uint64_t *shut_ptr = shmPacked64 ? &shmSlot64->shutdown : &shmSlot128->req_hdr.shutdown;
++
++    uint64_t req = atomic_load_explicit(req_ptr, memory_order_acquire);
++    while (req <= shmSeenSeq) {
++        if (atomic_load_explicit(shut_ptr, memory_order_acquire) != 0) {
++            _exit(0);
++        }
++        sitl_cpu_relax();
++        req = atomic_load_explicit(req_ptr, memory_order_acquire);
++    }
++
++    shmStepStartTicks = sitl_hw_ticks();
++    shmSeenSeq = req;
++    shmPendingStep = true;
++
++    const uint8_t *fdm_src = shmPacked64 ? shmSlot64->fdm : shmSlot128->payload.fdm;
++    const uint8_t *rc_src = shmPacked64 ? shmSlot64->rc : shmSlot128->payload.rc;
++    memcpy(&fdmPkt, fdm_src, sizeof(fdm_packet));
++    memcpy(&rcPkt, rc_src, sizeof(rc_packet));
++
++    // Deterministic virtual clock anchored at 5,000,000 us + exact sim timestamp (0 wall-clock drift)
++    shmFirstPacket = true;
++    shmSimTimeUs = 5000000ULL + (uint64_t)llround(fdmPkt.timestamp * 1e6);
++
++    // Apply RC BEFORE FDM on the exact same scheduler thread (eliminates udpThread/udpRCThread race)
++    rxUpdateUdpChannels(rcPkt.channels, SIMULATOR_MAX_RC_CHANNELS);
++    updateStateShm(&fdmPkt);
++    return 0;
++}
++
++void sitlShmEnsureReply(void)
++{
++    if (!shmMode || !shmPendingStep) {
++        return;
++    }
++    const uint64_t compute_ticks = sitl_hw_ticks() - shmStepStartTicks;
++    if (shmPacked64) {
++        memcpy(shmSlot64->servo, &pwmPkt, sizeof(servo_packet));
++        atomic_store_explicit(&shmSlot64->fc_compute_cntvct, compute_ticks, memory_order_relaxed);
++        atomic_store_explicit(&shmSlot64->resp_seq, shmSeenSeq, memory_order_release);
++    } else {
++        memcpy(shmSlot128->resp.servo, &pwmPkt, sizeof(servo_packet));
++        atomic_store_explicit(&shmSlot128->resp.fc_compute_cntvct, compute_ticks, memory_order_relaxed);
++        atomic_store_explicit(&shmSlot128->resp.fc_rx_cntvct, shmStepStartTicks, memory_order_relaxed);
++        atomic_store_explicit(&shmSlot128->resp.resp_seq, shmSeenSeq, memory_order_release);
++    }
++    shmPendingStep = false;
+ }
+ 
+ #define RAD2DEG (180.0 / M_PI)
+@@ -272,6 +430,79 @@ static void sendMotorUpdate(void)
+     udpSend(&pwmLink, &pwmPkt, sizeof(servo_packet));
+ }
+ 
++static void updateStateShm(const fdm_packet *pkt)
++{
++    static double last_shm_ts = 0.0;
++    const double deltaSim = pkt->timestamp - last_shm_ts;
++    last_shm_ts = pkt->timestamp;
++
++    int16_t x, y, z;
++    x = constrain(-pkt->imu_linear_acceleration_xyz[0] * ACC_SCALE, -32767, 32767);
++    y = constrain(-pkt->imu_linear_acceleration_xyz[1] * ACC_SCALE, -32767, 32767);
++    z = constrain(-pkt->imu_linear_acceleration_xyz[2] * ACC_SCALE, -32767, 32767);
++    virtualAccSet(virtualAccDev, x, y, z);
++
++    double gyroRoll, gyroPitch, gyroYaw;
++    sitlGyroBodyFromSim(pkt->imu_angular_velocity_rpy, ENABLE_GAZEBO_BRIDGE, &gyroRoll, &gyroPitch, &gyroYaw);
++    x = constrain(gyroRoll * GYRO_SCALE * RAD2DEG, -32767, 32767);
++    y = constrain(gyroPitch * GYRO_SCALE * RAD2DEG, -32767, 32767);
++    z = constrain(gyroYaw * GYRO_SCALE * RAD2DEG, -32767, 32767);
++    virtualGyroSet(virtualGyroDev, x, y, z);
++
++#if ENABLE_GAZEBO_BRIDGE
++    const double altMeters = pkt->position_xyz[2];
++    const int32_t pressure = (int32_t)(101325.0 * pow(1.0 - 2.25577e-5 * altMeters, 5.25588));
++    virtualBaroSet(pressure, 2500);
++    const float pktQw = pkt->imu_orientation_quat[0];
++    const float pktQx = pkt->imu_orientation_quat[1];
++    const float pktQy = -pkt->imu_orientation_quat[2];
++    const float pktQz = -pkt->imu_orientation_quat[3];
++    static const float k = 0.70710678f;
++    const float attQw = k * (pktQw - pktQz);
++    const float attQx = k * (pktQx - pktQy);
++    const float attQy = k * (pktQy + pktQx);
++    const float attQz = k * (pktQz + pktQw);
++#else
++    virtualBaroSet((int32_t)pkt->pressure, 2500);
++    const float attQw = pkt->imu_orientation_quat[0];
++    const float attQx = pkt->imu_orientation_quat[1];
++    const float attQy = pkt->imu_orientation_quat[2];
++    const float attQz = pkt->imu_orientation_quat[3];
++#endif
++
++#if defined(USE_VIRTUAL_MAG)
++    {
++        static const float fieldN = 2046.8f;
++        static const float fieldW = -71.5f;
++        static const float fieldU = -3547.2f;
++        const float r00 = 1.0f - 2.0f * (attQy * attQy + attQz * attQz);
++        const float r01 = 2.0f * (attQx * attQy - attQw * attQz);
++        const float r02 = 2.0f * (attQx * attQz + attQw * attQy);
++        const float r10 = 2.0f * (attQx * attQy + attQw * attQz);
++        const float r11 = 1.0f - 2.0f * (attQx * attQx + attQz * attQz);
++        const float r12 = 2.0f * (attQy * attQz - attQw * attQx);
++        const float r20 = 2.0f * (attQx * attQz - attQw * attQy);
++        const float r21 = 2.0f * (attQy * attQz + attQw * attQx);
++        const float r22 = 1.0f - 2.0f * (attQx * attQx + attQy * attQy);
++        const float magX = r00 * fieldN + r10 * fieldW + r20 * fieldU;
++        const float magY = r01 * fieldN + r11 * fieldW + r21 * fieldU;
++        const float magZ = r02 * fieldN + r12 * fieldW + r22 * fieldU;
++        virtualMagSet(lrintf(magX), lrintf(magY), lrintf(magZ));
++    }
++#endif
++
++#if !defined(USE_IMU_CALC)
++    imuSetAttitudeQuat(attQw, attQx, attQy, attQz);
++#endif
++
++#if ENABLE_SIMULATOR_IMU_SYNC
++    imuSetHasNewData(deltaSim > 0.0 ? deltaSim * 1e6 : 125.0);
++    imuUpdateAttitude(micros());
++#else
++    (void)deltaSim;
++#endif
++}
++
+ static void updateState(const fdm_packet* pkt)
+ {
+     static double last_timestamp = 0; // in seconds
+@@ -570,7 +801,7 @@ static void* tcpThread(void* data)
+     dyad_setUpdateTimeout(0.01f);
+ 
+     while (workerRunning) {
+-        dyad_update();
++        tcpDyadUpdate();
+     }
+ 
+     dyad_shutdown();
+@@ -591,6 +822,48 @@ void systemInit(void)
+ 
+     SystemCoreClock = 500 * 1e6; // virtual 500MHz
+ 
++    if (shmMode) {
++        const size_t slot_sz = shmPacked64 ? sizeof(aleph_packed64_slot_t) : sizeof(aleph_shm_slot_t);
++        const size_t total_need = (size_t)(shmSlotIndex + 1) * slot_sz;
++        int fd = -1;
++        for (int tries = 0; tries < 500; tries++) {
++            fd = open(shmPath, O_RDWR);
++            if (fd >= 0) {
++                struct stat st;
++                if (fstat(fd, &st) == 0 && (size_t)st.st_size >= total_need) {
++                    break;
++                }
++                close(fd);
++                fd = -1;
++            }
++            usleep(1000);
++        }
++        if (fd < 0) {
++            fprintf(stderr, "[SITL-SHM] Failed to open SHM arena %s (slot=%d)\n", shmPath, shmSlotIndex);
++            exit(1);
++        }
++        void *base = mmap(NULL, total_need, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
++        close(fd);
++        if (base == MAP_FAILED) {
++            fprintf(stderr, "[SITL-SHM] mmap failed: %s\n", strerror(errno));
++            exit(1);
++        }
++        if (shmPacked64) {
++            shmSlot64 = (aleph_packed64_slot_t *)((uint8_t *)base + (size_t)shmSlotIndex * slot_sz);
++            while (atomic_load_explicit(&shmSlot64->magic, memory_order_acquire) != ALEPH_SHM_MAGIC) {
++                sitl_cpu_relax();
++            }
++        } else {
++            shmSlot128 = (aleph_shm_slot_t *)((uint8_t *)base + (size_t)shmSlotIndex * slot_sz);
++            while (atomic_load_explicit(&shmSlot128->req_hdr.magic, memory_order_acquire) != ALEPH_SHM_MAGIC) {
++                sitl_cpu_relax();
++            }
++        }
++        printf("READY_SHM slot=%d layout=%s\n", shmSlotIndex, shmPacked64 ? "packed64" : "disjoint128");
++        fflush(stdout);
++        return;
++    }
++
+     if (pthread_mutex_init(&updateLock, NULL) != 0) {
+         printf("Create updateLock error!\n");
+         exit(1);
+@@ -693,6 +966,13 @@ uint64_t millis64_real(void)
+ 
+ uint64_t micros64(void)
+ {
++    if (shmMode) {
++        if (!shmFirstPacket) {
++            shmBootUs += 100;
++            return shmBootUs;
++        }
++        return shmSimTimeUs;
++    }
+     static uint64_t last = 0;
+     static uint64_t out = 0;
+     uint64_t now = nanos64_real();
+@@ -705,6 +985,9 @@ uint64_t micros64(void)
+ 
+ uint64_t millis64(void)
+ {
++    if (shmMode) {
++        return micros64() / 1000ULL;
++    }
+     static uint64_t last = 0;
+     static uint64_t out = 0;
+     uint64_t now = nanos64_real();
+@@ -760,16 +1043,27 @@ static void microsleep(uint32_t usec)
+ 
+ void delayMicroseconds(uint32_t us)
+ {
++    if (shmMode) {
++        shmBootUs += us;
++        return;
++    }
+     microsleep(us / simRate);
+ }
+ 
+ void delayMicroseconds_real(uint32_t us)
+ {
++    if (shmMode) {
++        return;
++    }
+     microsleep(us);
+ }
+ 
+ void delay(uint32_t ms)
+ {
++    if (shmMode) {
++        shmBootUs += (uint64_t)ms * 1000ULL;
++        return;
++    }
+     uint64_t start = millis64();
+ 
+     while ((millis64() - start) < ms) {
+@@ -872,6 +1166,10 @@ static void pwmCompleteMotorUpdate(void)
+         pwmPkt.motor_speed[i] = motorsPwm[i] / outScale;
+     }
+ 
++    if (shmMode) {
++        return;
++    }
++
+     // get one "fdm_packet" can only send one "servo_packet"!!
+     if (pthread_mutex_trylock(&updateLock) != 0) return;
+     udpSend(&pwmLink, &pwmPkt, sizeof(servo_packet));
+@@ -936,6 +1234,18 @@ static FILE *eepromFd = NULL;
+ 
+ bool loadEEPROMFromFile(void)
+ {
++    if (customEepromPath != NULL) {
++        FILE *ro = fopen(customEepromPath, "rb");
++        if (ro != NULL) {
++            size_t n = fread(eepromData, 1, sizeof(eepromData), ro);
++            fclose(ro);
++            if (n > 0) {
++                return true;
++            }
++        }
++        fprintf(stderr, "[SITL-SHM] failed to load custom EEPROM '%s'\n", customEepromPath);
++        return false;
++    }
+     if (eepromFd != NULL) {
+         fprintf(stderr, "[FLASH_Unlock] eepromFd != NULL\n");
+         return false;
+diff --git a/src/platform/SIMULATOR/target/SITL/target.h b/src/platform/SIMULATOR/target/SITL/target.h
+index 69d3250..0ba48d3 100644
+--- a/src/platform/SIMULATOR/target/SITL/target.h
++++ b/src/platform/SIMULATOR/target/SITL/target.h
+@@ -262,6 +262,7 @@ uint64_t micros64(void);
+ uint64_t millis64(void);
+ 
+ int lockMainPID(void);
++void sitlShmEnsureReply(void);
+ 
+ int targetParseArgs(int argc, char * argv[]);
+ #ifdef CONFIG_IN_FILE

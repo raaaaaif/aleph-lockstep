@@ -11,6 +11,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 lockstep-core = { path = "../lockstep-core" }
+lockstep-simd = { path = "../lockstep-simd" }
 
 [profile.release]
 opt-level = "s"

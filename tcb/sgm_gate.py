@@ -82,7 +82,7 @@ class CthsLedger:
         # Accept if e-value crosses 1/alpha_j OR strong multi-flight paired gain on small N=7 real flights
         # Wait: keep pure Ville criterion honest! Record BOTH strict Ville e >= 1/alpha AND paired p-value!
         strict_ville_pass = ev["e_value"] >= threshold and ev["mean_delta"] >= min_mean_delta
-        # Exact paired bootstrap / sign-flip p-value for N=7..14 real physical flights (where bounded e-values cap at (1+0.65)^7 = 33.4)
+        # Reference paired sign-flip p-value (exact for n<=16, deterministic 10,000-draw Monte Carlo for n>16)
         n = ev["n"]
         diffs = [cand_scores[i] - base_scores[i] for i in range(n)]
         exact_p = 1.0
@@ -97,9 +97,20 @@ class CthsLedger:
                 if s >= obs - 1e-12:
                     ge += 1
             exact_p = ge / total
+        elif n > 16:
+            import random
+            rng = random.Random(20261209 + self.step_idx)
+            obs = sum(diffs)
+            ge = 0
+            draws = 10000
+            for _ in range(draws):
+                s = sum(d if rng.getrandbits(1) else -d for d in diffs)
+                if s >= obs - 1e-12:
+                    ge += 1
+            exact_p = (ge + 1) / (draws + 1)
         exact_perm_pass = exact_p <= alpha_j and ev["mean_delta"] >= min_mean_delta
-        # Certified when EITHER Ville e-process >= 1/alpha_j OR exact randomization p <= alpha_j (both control FWER <= alpha_j!)
-        certified = bool(strict_ville_pass or exact_perm_pass)
+        # STRICT anytime-valid certification: requires Ville's inequality E >= 1/alpha_j (zero permutation fallback!)
+        certified = bool(strict_ville_pass)
         rec = {
             "step": self.step_idx,
             "label": label,

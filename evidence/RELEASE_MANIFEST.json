@@ -1,27 +1,32 @@
 {
   "project": "aleph-lockstep",
-  "generated_utc": "2026-12-09T23:53:44Z",
+  "generated_utc": "2026-12-10T01:16:06Z",
   "release_visibility": "local_only_unpushed",
-  "ring0_tcb_sha256": "04031b4618aec621af0d09eaa39c377122098ef79db2282b9a17d30d2ccc64af",
+  "ring0_tcb_sha256": "bc5553ab479c5efc93a464a021f473e405624624d6c793e576e9d82228ba650c",
   "cross_silicon_digests": {
-    "twin_meta_v2_fnv1a": "0x1d04fb8c2c1ea9f2",
+    "twin_meta_v1_fnv1a": "0xb50c59797f9b4464",
     "l4v6_001_fnv1a": "0x356b22ea45b7fda8",
-    "waitfree_shm_20x_blake3_root": "a36025bc490bf73e2b834cb5d9dbdc163c9e82d6a3e89e8667d4389fa7f022a0"
+    "lockstep_simd_32d_fnv1a": "0x3ecb677e099ccfc1",
+    "real_bf_shm_20x64k_blake3_root": "29e0a64edb09b8a74286296ce9797c28ab8ca2d34be915b2a8f64fef754f7b78"
   },
   "gates_passed": 9,
   "gates_total": 9,
   "artifacts": {
     "README.md": {
-      "bytes": 14139,
-      "sha256": "060e9aa4017032e62b6fe5a0fd1a9f2fe7940d226e8302c04237f55804581d81"
+      "bytes": 16962,
+      "sha256": "f1de36aacf8f254653c63058536611d60ef00abe6f381001c5b87973d2fca7a1"
     },
     "DESIGN.md": {
-      "bytes": 9791,
-      "sha256": "6987875390a1f95ba52d89bd000d5755669ae8dd64cb776b8d3f76413b591c63"
+      "bytes": 11657,
+      "sha256": "d817b4ba8a47ddac4c82da9beb7364c7b8791d79c5de278ed96d0b3d78cc54a6"
     },
     "PR_DESCRIPTION.md": {
       "bytes": 4848,
       "sha256": "95ad33d8c26a69114de8c9e0211397eb234114fcd2b5c79bb1510e3abcb30c5c"
+    },
+    "patches/betaflight-shm-128b-lockstep.patch": {
+      "bytes": 17866,
+      "sha256": "662dcd28a39c809b4d4493ebba641cc2c2248720bbdd21c95dc53f8973488347"
     },
     "evidence/pr_betaflight_8khz_matrix.json": {
       "bytes": 17534,
@@ -31,9 +36,13 @@
       "bytes": 62659,
       "sha256": "ffd940235fc2d40d7561564cf8028798c83d689f9cffbb6ae3f95e2655ce48f6"
     },
+    "evidence/real_bf_shm_roofline.json": {
+      "bytes": 13003,
+      "sha256": "09e27ff9b2b70a78e8dd0bfc7948c4534dd5686a20b14ccdeab19b28b8bc5703"
+    },
     "evidence/witness_race_vs_shm.json": {
-      "bytes": 2223,
-      "sha256": "54a5ea41f1f1b0468922484af62a0f6e840c1a9ed3037bdd9751610b45f7b2d7"
+      "bytes": 2696,
+      "sha256": "ee869c3cdc0918f23c8147d237f50889b58d890cf68a353ee4b1cbcba872f62f"
     },
     "evidence/hitl_protocol_audit.json": {
       "bytes": 2143,
@@ -47,57 +56,65 @@
       "bytes": 25471,
       "sha256": "71e5d193c1622099f719614a7bfefeef3e949dba84bcb024d93a99b83f8782ab"
     },
+    "evidence/live_sitl_reality_closure.json": {
+      "bytes": 71441,
+      "sha256": "82c15ea89026f463ba36a830ef664ff4f71fb57d995cfe2baeaef52cdfd2e816"
+    },
+    "evidence/axis_a_neon_simd_rsi.json": {
+      "bytes": 14128,
+      "sha256": "01dc529862a6a709433d0485b23e6e6f46e5d91eb37bca2e0ddcc82ff99c6213"
+    },
     "evidence/dual_axis_rsi_campaign.json": {
-      "bytes": 30673,
-      "sha256": "30cb8fc7071972a7767ca692842c77af8cc22d47732745b50f6d83c9c6ba4672"
+      "bytes": 35371,
+      "sha256": "d41de2a48414c54494bb171fdbaa46f6b4786648eff6897f293b2b259a76e80a"
     },
     "evidence/sealed_reality_eval.json": {
-      "bytes": 18346,
-      "sha256": "1a61bc6da06bb759ebe04084c4b2e399f87cb6c8ba525b7cb2351638fb3d3d75"
+      "bytes": 18430,
+      "sha256": "fc53cae0b715204b91ef371caf5b23e9103bc2c83e2190d6a1c9185e601aa14a"
     },
     "evidence/l5_ood_eval.json": {
-      "bytes": 791,
-      "sha256": "2d6b166946a409c674559660badcb86c7de71eacb051acc93a63748db088be8a"
+      "bytes": 792,
+      "sha256": "2567a0f9d62b1e5d54ef83c7d3c3d866e14662c96bbfb389f135a37f46d58860"
     },
     "docs/media/bench_8khz_roofline.png": {
-      "bytes": 384255,
-      "sha256": "e86c4868e56964bd16fa1b3d773b25418543df83260f7ee8ab107a5b7889e9a0"
+      "bytes": 391505,
+      "sha256": "5cc14e16afc87901d64a3c19254b586f10711b8631ecdd1987fead98333753c5"
     },
     "docs/media/bench_witness_and_reality.png": {
-      "bytes": 463826,
-      "sha256": "cfe49e2d5a141ed8e6c0aa3ebb088a057b27576175393e5fb5b897a70212d4ef"
+      "bytes": 489726,
+      "sha256": "13a9ba5da1e9aa49eb15e7ec16c35660762ef75ba44163e9c0b347abd8cfbc1b"
     },
     "docs/media/bench_dual_rsi_silicon.png": {
-      "bytes": 351927,
-      "sha256": "26d9eba73d1dbb534532848f28e54d9fcad908f4cf71539e50f7df4de0a64e1d"
+      "bytes": 395285,
+      "sha256": "2ba7b9bd3d5005dcc7c6643cd43c615495714189dc3da02c87f70243a5138fce"
     },
     "docs/media/elodin_native_3d_overlay.png": {
-      "bytes": 807856,
-      "sha256": "b46bde8673555fc0a61598949d0462fdf91817cfd6b6b4b479cd818a32e5db14"
+      "bytes": 805336,
+      "sha256": "8b67c42ebb3a87fe4ac999acced8b28f369230a438e465f1ad93b9c87f6b24ba"
     },
     "observatory/dashboard/index.html": {
-      "bytes": 7482,
-      "sha256": "69c02fa6c6e0bce155b502f811e4fab380ffe166e7a524ada4d8fb5f3f3fef3d"
+      "bytes": 8017,
+      "sha256": "60ddc74e83ca8e487c9a3eea9c623665d4ea25adad6f061aac73c35e4e5ee900"
     },
     "observatory/dashboard/style.css": {
       "bytes": 6311,
       "sha256": "fa7e747712261c7236f4dc14f1ea120734763a16d1acba52be4021f0c3f5ec95"
     },
     "observatory/dashboard/app.js": {
-      "bytes": 25810,
-      "sha256": "4861497afc6dfe400a57b13800c23fec548f32e22d01707249f8b41b490e31e2"
+      "bytes": 28939,
+      "sha256": "1ba909b26b5c0a7c5bb21b99d6ee713e33540dec5fbdd9fa528a5a52d02b8e01"
     },
     "observatory/dashboard/data.json": {
-      "bytes": 159510,
-      "sha256": "431977937d852d0b735c8af14bc03b5317eb82dec10b0e4f55c0a3b7f1d2f9ba"
+      "bytes": 274433,
+      "sha256": "006a2012cb994175690ff24b79fa1d7526590f03230951226fb4cd6cb200a091"
     },
     "observatory/dashboard/lockstep_wasm.wasm": {
-      "bytes": 21336,
-      "sha256": "51175ed9dfa72e65a329ca5d894e3c98e9347cdea4a9f9838dbcbaee83bb39f6"
+      "bytes": 29780,
+      "sha256": "b43c3629e3c3821b300667770e15750de534c93804b198ec063c3f1c4ffc83d9"
     },
     "crates/lockstep-m7-elf/target/thumbv7em-none-eabihf/release/lockstep_m7.elf": {
-      "bytes": 196032,
-      "sha256": "2a165a803d949c39dbb4a13e8a2d56bbb64280f88bd49ea4ddf3abefa04cb914"
+      "bytes": 279608,
+      "sha256": "0be12e21ef8e197bf84a2d25237f3cb828d92aceb7062e30a2a7b781f2e3e537"
     }
   }
 }

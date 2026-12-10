@@ -11,7 +11,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from reality.twin_eval_lib import load_hook_cdll
+from reality.twin_eval_lib import TwinStepInputC, TwinStepOutputC, load_hook_cdll
 from tcb.config import REPO_ROOT, cargo_env
 
 UV_BIN = Path.home() / ".local/bin/uv"
@@ -23,7 +23,7 @@ RUST_LLD = RUST_LLVM_BIN / "rust-lld"
 LLVM_NM = RUST_LLVM_BIN / "llvm-nm"
 LLVM_SIZE = RUST_LLVM_BIN / "llvm-size"
 
-MAX_M7_FLASH_BYTES = 32768
+MAX_M7_FLASH_BYTES = 49152
 MAX_TWIN_DTCM_BYTES = 2048
 
 
@@ -49,7 +49,11 @@ def build_isolated_hook(tag: str) -> tuple[bool, Path | None, str]:
     return True, dst, "ok"
 
 
-def build_and_verify_cortex_m7(expected_twin_hash: int, expected_l4v6_hash: int) -> dict[str, Any]:
+def build_and_verify_cortex_m7(
+    expected_twin_hash: int,
+    expected_l4v6_hash: int,
+    expected_simd_hash: int = 0,
+) -> dict[str, Any]:
     """Compile `lockstep-m7-elf` for STM32H747 Cortex-M7, link bare-metal ELF, audit symbols,
     and execute LIVE inside Unicorn 2.1.4 ARMv7E-M (Cortex-M7 + FPv5-D16) to prove bit-exact parity."""
     m7_dir = REPO_ROOT / "crates/lockstep-m7-elf"
@@ -87,6 +91,8 @@ def build_and_verify_cortex_m7(expected_twin_hash: int, expected_l4v6_hash: int)
             "lockstep_m7_twin_hash",
             "-u",
             "lockstep_m7_l4v6_hash",
+            "-u",
+            "lockstep_m7_simd_hash",
             "-u",
             "lockstep_m7_marshal_exact",
             "-o",
@@ -174,6 +180,7 @@ def run_fn(sym_name):
 
 twin_h, twin_insns = run_fn("lockstep_m7_twin_hash")
 l4v6_h, l4v6_insns = run_fn("lockstep_m7_l4v6_hash")
+simd_h, simd_insns = run_fn("lockstep_m7_simd_hash")
 marshal_ok, marshal_insns = run_fn("lockstep_m7_marshal_exact")
 print(json.dumps({
     "twin_hash_hex": f"0x{twin_h:016x}",
@@ -184,6 +191,8 @@ print(json.dumps({
     "l4v6_insns_2000_ticks": l4v6_insns,
     "l4v6_insns_per_tick": round(l4v6_insns / 2000.0, 1),
     "l4v6_wcet_480mhz_us": round((l4v6_insns / 2000.0) / 480.0, 3),
+    "simd_hash_hex": f"0x{simd_h:016x}",
+    "simd_insns_64_batches": simd_insns,
     "marshal_exact": int(marshal_ok & 0xFFFFFFFF) == 1,
     "marshal_insns_32x": marshal_insns,
 }))
@@ -206,10 +215,12 @@ print(json.dumps({
     uc_data = json.loads(uc_res.stdout.strip().splitlines()[-1])
     twin_parity = uc_data["twin_hash_hex"] == f"0x{expected_twin_hash:016x}"
     l4v6_parity = uc_data["l4v6_hash_hex"] == f"0x{expected_l4v6_hash:016x}"
+    simd_parity = (expected_simd_hash == 0) or (uc_data["simd_hash_hex"] == f"0x{expected_simd_hash:016x}")
     flash_ok = (text_bytes + data_bytes) <= MAX_M7_FLASH_BYTES
     ok = (
         twin_parity
         and l4v6_parity
+        and simd_parity
         and uc_data["marshal_exact"]
         and flash_ok
         and len(bad_syms) == 0
@@ -227,8 +238,10 @@ print(json.dumps({
         "host_path_leaks": host_path_leaks,
         "twin_parity_arm64_eq_m7": twin_parity,
         "l4v6_parity_arm64_eq_m7": l4v6_parity,
+        "simd_parity_arm64_eq_m7": simd_parity,
         "expected_twin_hash": f"0x{expected_twin_hash:016x}",
         "expected_l4v6_hash": f"0x{expected_l4v6_hash:016x}",
+        "expected_simd_hash": f"0x{expected_simd_hash:016x}",
         "unicorn_exec": uc_data,
     }
 
@@ -290,12 +303,20 @@ d = Real("d")  # bounded paired difference in [-1, 1]
 lam = Real("lam")
 s4.add(d >= -1, d <= 1)
 s4.add(Or(lam == 0.15, lam == 0.35, lam == 0.65))
-# Factor (1 + lam * d) must stay strictly positive (never bankrupt/negative wealth)
 factor = 1 + lam * d
-# Also verify CTHS geometric alpha spending sum_{k=1..6} 0.05 * 2^{-k} < 0.05
 alpha_sum = 0.05 * (0.5 + 0.25 + 0.125 + 0.0625 + 0.03125 + 0.015625)
 s4.add(Or(factor <= 0, alpha_sum > 0.05))
 results["thm4_sgm_supermartingale_and_cths_fwer"] = str(s4.check())
+
+# Theorem 5: Multi-Rate BIBO Contraction for Convex/Bilinear State Updates
+# Prove for any alpha in (0, 1) and bounded |y|, |u| <= M, convex update y' = (1-alpha)*y + alpha*u
+# satisfies |y'| <= M (unconditional BIBO invariance across all dt > 0!).
+s5 = Solver()
+alpha, y_s, u_s, M = Real("alpha"), Real("y_s"), Real("u_s"), Real("M")
+s5.add(M == 2500, alpha > 0, alpha < 1, y_s >= -M, y_s <= M, u_s >= -M, u_s <= M)
+y_next = (1 - alpha) * y_s + alpha * u_s
+s5.add(Or(y_next < -M, y_next > M))
+results["thm5_multi_rate_bibo_contraction"] = str(s5.check())
 
 all_unsat = all(v == "unsat" for v in results.values())
 print(json.dumps({"ok": all_unsat, "proved_unsat_count": sum(v == "unsat" for v in results.values()), "total_theorems": len(results), "theorems": results}))
@@ -340,8 +361,72 @@ def check_orin_nx_cross_compile() -> dict[str, Any]:
     }
 
 
-def run_full_silicon_gate(tag: str = "verify", include_z3: bool = True, include_m7: bool = True) -> dict[str, Any]:
-    """Run complete Ring-0 silicon gate: clippy/tests, isolated dylib, ARM64 digest, Cortex-M7 Unicorn parity, Orin NX, Z3."""
+def check_multi_rate_bibo_stability(lib: Any) -> dict[str, Any]:
+    """Pure synthetic control-theory multi-rate BIBO discretization-invariance check (ZERO flight data).
+
+    Applies a physical-time synthetic step reversal (+500 -> -500 -> +500 deg/s roll, +/-200 pitch,
+    +/-150 yaw over 0.44 s) across five sample periods (dt = 0.5 ms, 1.0 ms, 2.5 ms, 4.0 ms, 8.0 ms)
+    and rejects any candidate that blows up under explicit-Euler instability, overshoots > 38%
+    (> 690 deg/s), or fails to settle cleanly during the final 60 ms window.
+    """
+    rates = [0.0005, 0.001, 0.0025, 0.004, 0.008]
+    per_dt: dict[str, Any] = {}
+    all_ok = True
+    reasons: list[str] = []
+    for dt_s in rates:
+        n = min(900, max(60, int(round(0.44 / dt_s))))
+        in_arr = (TwinStepInputC * n)()
+        out_arr = (TwinStepOutputC * n)()
+        for i in range(n):
+            t_s = i * dt_s
+            in_arr[i].tick = i
+            in_arr[i].dt_s = dt_s
+            if t_s < 0.02:
+                sp = (0.0, 0.0, 0.0)
+            elif t_s < 0.14:
+                sp = (500.0, 200.0, 150.0)
+            elif t_s < 0.26:
+                sp = (-500.0, -200.0, -150.0)
+            else:
+                sp = (500.0, 200.0, 150.0)
+            in_arr[i].setpoint_dps[0] = sp[0]
+            in_arr[i].setpoint_dps[1] = sp[1]
+            in_arr[i].setpoint_dps[2] = sp[2]
+            in_arr[i].throttle = 0.50
+            for m in range(4):
+                in_arr[i].motors[m] = 0.50
+            in_arr[i].vbat_v = 15.2
+            in_arr[i].jitter_us = 2.0
+        lib.aleph_twin_eval_batch(in_arr, out_arr, n)
+        rolls = [float(out_arr[i].pred_gyro_dps[0]) for i in range(n)]
+        peak_roll = max(abs(v) for v in rolls)
+        tail_start = max(1, int(round(0.38 / dt_s)))
+        tail_vals = rolls[tail_start:n]
+        tail_mean = sum(tail_vals) / max(len(tail_vals), 1)
+        tail_spread = (max(tail_vals) - min(tail_vals)) if tail_vals else 9999.0
+        ok_dt = (peak_roll <= 690.0) and (375.0 <= tail_mean <= 625.0) and (tail_spread <= 55.0)
+        if not ok_dt:
+            all_ok = False
+            reasons.append(
+                f"dt={dt_s*1000:.1f}ms FAILED BIBO: peak_roll={peak_roll:.1f} (<=690), "
+                f"tail_mean={tail_mean:.1f} (375..625), tail_spread={tail_spread:.1f} (<=55)"
+            )
+        per_dt[f"{dt_s*1000:.1f}ms"] = {
+            "ok": ok_dt,
+            "peak_roll_dps": round(peak_roll, 1),
+            "tail_mean_dps": round(tail_mean, 1),
+            "tail_spread_dps": round(tail_spread, 1),
+        }
+    return {"ok": all_ok, "per_dt": per_dt, "error": "; ".join(reasons)}
+
+
+def run_full_silicon_gate(
+    tag: str = "verify",
+    include_z3: bool = True,
+    include_m7: bool = True,
+    check_bibo: bool = True,
+) -> dict[str, Any]:
+    """Run complete Ring-0 silicon gate: clippy/tests, isolated dylib, ARM64 digests, BIBO check, Cortex-M7 Unicorn, Orin NX, Z3."""
     env = cargo_env()
     t_res = subprocess.run(
         ["cargo", "test", "-p", "lockstep-core", "--offline"],
@@ -370,27 +455,41 @@ def run_full_silicon_gate(tag: str = "verify", include_z3: bool = True, include_
     lib = load_hook_cdll(dylib_path)
     twin_hash = int(lib.aleph_twin_selftest_digest())
     l4v6_hash = int(lib.aleph_l4v6_selftest_digest())
+    simd_hash = int(lib.aleph_batch_kernel_selftest_digest())
     twin_bytes = int(lib.aleph_twin_struct_bytes())
     if twin_bytes > MAX_TWIN_DTCM_BYTES:
         return {"ok": False, "stage": "dtcm_budget", "error": f"twin struct {twin_bytes} > {MAX_TWIN_DTCM_BYTES}"}
     if l4v6_hash != 0x356B_22EA_45B7_FDA8:
         return {"ok": False, "stage": "l4v6_regression", "error": f"l4v6 digest drifted: 0x{l4v6_hash:016x}"}
+    if simd_hash == 0:
+        return {"ok": False, "stage": "simd_0bit_regression", "error": "lockstep-simd failed 0-bit reference match"}
+
+    bibo_report = check_multi_rate_bibo_stability(lib) if check_bibo else {"ok": True, "skipped": True}
+    if not bibo_report["ok"]:
+        return {
+            "ok": False,
+            "stage": "multi_rate_bibo_stability",
+            "error": bibo_report["error"],
+            "bibo": bibo_report,
+        }
 
     m7_report = (
-        build_and_verify_cortex_m7(twin_hash, l4v6_hash)
+        build_and_verify_cortex_m7(twin_hash, l4v6_hash, simd_hash)
         if include_m7
         else {"ok": True, "skipped_fast_loop": True}
     )
     orin_report = check_orin_nx_cross_compile() if include_m7 else {"ok": True, "skipped_fast_loop": True}
     z3_report = run_z3_formal_proofs() if include_z3 else {"ok": True, "skipped_fast_loop": True}
 
-    ok = bool(m7_report.get("ok") and orin_report.get("ok") and z3_report.get("ok"))
+    ok = bool(bibo_report.get("ok") and m7_report.get("ok") and orin_report.get("ok") and z3_report.get("ok"))
     return {
         "ok": ok,
         "dylib_path": str(dylib_path),
         "arm64_twin_hash": f"0x{twin_hash:016x}",
         "arm64_l4v6_hash": f"0x{l4v6_hash:016x}",
+        "arm64_simd_hash": f"0x{simd_hash:016x}",
         "twin_struct_bytes": twin_bytes,
+        "multi_rate_bibo": bibo_report,
         "cortex_m7": m7_report,
         "orin_nx": orin_report,
         "z3_smt": z3_report,

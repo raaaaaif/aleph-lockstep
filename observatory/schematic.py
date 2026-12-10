@@ -3,7 +3,7 @@
 Overlays three synchronized quadcopter traces from Blind Sealed real flight `bf_2026_fpvpidlab_04`:
   - `real_quad` (Teal): Real physical Betaflight 4.5.2 quadcopter (1,831 deg/s freestyle)
   - `stock_sitl` (Coral): Stock betaflight-sitl baseline (`twin_gen0_stock_sitl`)
-  - `meta_v2` (White/Gold): Self-modified Meta v2 evolved twin (56 B DTCM, ARM64 == Cortex-M7)
+  - `meta_v1` (Amber): Self-modified Meta v1 evolved twin (48 B DTCM, ARM64 == Cortex-M7 == WASM32)
 """
 
 from __future__ import annotations
@@ -31,11 +31,11 @@ def build():
     objs: list[ui.Object3D] = []
     objs.extend(_quad_body("real_quad", (63, 181, 168)))     # Teal: real hardware
     objs.extend(_quad_body("stock_sitl", (223, 94, 75)))     # Coral: stock SITL gen_000
-    objs.extend(_quad_body("meta_v2", (227, 160, 56)))       # Amber: Meta v2 champion
+    objs.extend(_quad_body("meta_v1", (227, 160, 56)))       # Amber: Meta v1 champion
 
     layout = ui.hsplit(
         ui.viewport(
-            name="Real Quadcopter (Teal) vs. Stock SITL (Coral) vs. Meta v2 Twin (Amber)",
+            name="Real Quadcopter (Teal) vs. Stock SITL (Coral) vs. Meta v1 Twin (Amber)",
             pos="real_quad.world_pos + (0,0,0,0, -3.2,-3.2,2.1)",
             look_at="real_quad.world_pos",
             fov=48.0,
@@ -46,16 +46,16 @@ def build():
         ),
         ui.vsplit(
             ui.graph(
-                "real_quad.roll_dps, stock_sitl.roll_dps, meta_v2.roll_dps",
-                name="Roll Rate (deg/s) - Real vs. Stock vs. Meta v2",
+                "real_quad.roll_dps, stock_sitl.roll_dps, meta_v1.roll_dps",
+                name="Roll Rate (deg/s) - Real vs. Stock vs. Meta v1",
             ),
             ui.graph(
-                "real_quad.pitch_dps, stock_sitl.pitch_dps, meta_v2.pitch_dps",
-                name="Pitch Rate (deg/s) - Real vs. Stock vs. Meta v2",
+                "real_quad.pitch_dps, stock_sitl.pitch_dps, meta_v1.pitch_dps",
+                name="Pitch Rate (deg/s) - Real vs. Stock vs. Meta v1",
             ),
             ui.graph(
-                "stock_sitl.err_dps, meta_v2.err_dps",
-                name="Instantaneous 3-Axis Rate Error (deg/s) - Stock vs. Meta v2",
+                "stock_sitl.err_dps, meta_v1.err_dps",
+                name="Instantaneous 3-Axis Rate Error (deg/s) - Stock vs. Meta v1",
             ),
             share=0.40,
         ),

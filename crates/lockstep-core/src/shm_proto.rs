@@ -14,6 +14,7 @@ use crate::fast_marshal::{FDM_SIZE, RC_SIZE, SERVO_SIZE};
 pub const SHM_MAGIC: u64 = 0x414C_4550_484C_5331; // "ALEPHLS1"
 pub const SHM_CACHELINE_BYTES: usize = 128;
 pub const SHM_SLOT_BYTES: usize = 512;
+pub const SHM_PACKED64_BYTES: usize = 256;
 
 /// Line 0: Producer-owned request sequence & shutdown flag (128 bytes).
 #[repr(C, align(128))]
@@ -52,8 +53,26 @@ pub struct ShmLockstepSlot {
     pub resp: RespBlock,
 }
 
+/// Packed 64 B false-sharing control layout (`256 B`): places host `req_seq` (off 8)
+/// and Betaflight `resp_seq` + `servo` (off 32..64) in the SAME 128 B Apple Silicon cache line.
+#[repr(C, align(64))]
+pub struct Packed64Slot {
+    pub magic: AtomicU64,
+    pub req_seq: AtomicU64,
+    pub shutdown: AtomicU64,
+    pub sim_tick: AtomicU64,
+    pub resp_seq: AtomicU64,
+    pub fc_compute_cntvct: AtomicU64,
+    pub servo: [u8; SERVO_SIZE],
+    pub fdm: [u8; FDM_SIZE],
+    pub rc: [u8; RC_SIZE],
+    pub _pad: [u8; 8],
+}
+
 const _: () = assert!(core::mem::align_of::<ShmLockstepSlot>() == SHM_CACHELINE_BYTES);
 const _: () = assert!(core::mem::size_of::<ShmLockstepSlot>() == SHM_SLOT_BYTES);
 const _: () = assert!(core::mem::size_of::<ReqHeader>() == 128);
 const _: () = assert!(core::mem::size_of::<ReqPayload>() == 256);
 const _: () = assert!(core::mem::size_of::<RespBlock>() == 128);
+const _: () = assert!(core::mem::align_of::<Packed64Slot>() == 64);
+const _: () = assert!(core::mem::size_of::<Packed64Slot>() == SHM_PACKED64_BYTES);

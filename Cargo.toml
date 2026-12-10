@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/lockstep-core",
+    "crates/lockstep-simd",
     "crates/lockstep-hook",
     "crates/lockstep-fc-worker",
     "crates/lockstep-bbl",

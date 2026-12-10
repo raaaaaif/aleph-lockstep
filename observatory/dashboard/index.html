@@ -10,20 +10,20 @@
   <header class="topbar">
     <div class="brand">
       <span class="brand-mark">ALEPH-LOCKSTEP</span>
-      <span class="brand-sub">8 kHz Native pre_commit · 128B Wait-Free SHM · Real-Drone Reality Audit · Dual-Axis RSI</span>
+      <span class="brand-sub">Real Betaflight 2026.6.1 128B SHM · Live 8 kHz Reality Closure · ARM64 NEON &amp; Strict-Ville Dual-Axis RSI</span>
     </div>
     <div class="status-strip" id="wasm-header-badge">Loading lockstep_wasm.wasm...</div>
   </header>
 
   <nav class="tabbar" role="tablist">
-    <button class="tab active" data-tab="roofline" role="tab" aria-selected="true">1 · 8 kHz Roofline &amp; CNTVCT_EL0</button>
-    <button class="tab" data-tab="reality" role="tab" aria-selected="false">2 · Real-Drone vs. SITL &amp; HITL</button>
-    <button class="tab" data-tab="witness" role="tab" aria-selected="false">3 · BLAKE3 Witness Forensics</button>
-    <button class="tab" data-tab="rsi" role="tab" aria-selected="false">4 · Dual-Axis RSI &amp; Live WASM Silicon</button>
+    <button class="tab active" data-tab="roofline" role="tab" aria-selected="true">1 · Real-BF 8 kHz Roofline &amp; M5 Cache</button>
+    <button class="tab" data-tab="reality" role="tab" aria-selected="false">2 · Live 8 kHz Reality Closure &amp; HITL</button>
+    <button class="tab" data-tab="witness" role="tab" aria-selected="false">3 · BLAKE3 1.28M-Tick Witness Forensics</button>
+    <button class="tab" data-tab="rsi" role="tab" aria-selected="false">4 · Dual-Axis RSI &amp; 3-Kernel Live WASM</button>
   </nav>
 
   <main class="workspace">
-    <!-- TAB 1: 8 kHz Roofline -->
+    <!-- TAB 1: Real Betaflight 8 kHz Roofline & M5 Pro Cache Coherency -->
     <section class="panel active" id="tab-roofline">
       <div class="kpi-row" id="kpi-roofline"></div>
 
@@ -36,43 +36,45 @@
 
       <div class="grid-2">
         <div class="card">
-          <h3>4-Tier + Cranelift AOT 8 kHz Matrix</h3>
+          <h3>Real Betaflight 2026.6.1 4-Tier + Cranelift AOT Matrix</h3>
           <table class="data-table" id="tbl-roofline"></table>
         </div>
         <div class="card">
-          <h3>ARM64 CNTVCT_EL0 Phase Attribution &amp; Multi-Drone Scaling</h3>
+          <h3>CNTVCT_EL0 Phase Split &amp; Apple M5 Pro Cache-Line Coherency</h3>
           <div id="phase-bars"></div>
-          <h4 class="subhead">Multi-Drone Parallel Scaling (Single Elodin World, 128B SHM)</h4>
+          <h4 class="subhead">Apple M5 Pro Multi-Core Coherency (8 B vs x86 64 B vs M5 128 B)</h4>
+          <table class="data-table" id="tbl-coherency"></table>
+          <h4 class="subhead">Concurrent Real Betaflight 2026.6.1 Processes (128B SHM, max_z=20.106 m)</h4>
           <table class="data-table" id="tbl-multidrone"></table>
         </div>
       </div>
 
       <div class="card figure-card">
-        <h3>Publication Figure: 8 kHz Microarchitectural Roofline (240 DPI)</h3>
-        <img src="media/bench_8khz_roofline.png" alt="8 kHz Microarchitectural Roofline" />
+        <h3>Publication Figure: Real Betaflight 8 kHz Roofline &amp; M5 Pro Coherency (240 DPI)</h3>
+        <img src="media/bench_8khz_roofline.png" alt="Real Betaflight 8 kHz Roofline" />
       </div>
     </section>
 
-    <!-- TAB 2: Real-Drone vs SITL & HITL -->
+    <!-- TAB 2: Live 8 kHz Reality Closure & HITL -->
     <section class="panel" id="tab-reality">
       <div class="kpi-row" id="kpi-reality"></div>
 
       <div class="grid-2">
         <div class="card">
-          <h3>Live 8 kHz Betaflight SITL Stick-Replay vs. Real Quadcopter</h3>
-          <p class="note">Exact pilot RC sticks from physical flight <code>bf_2026_fpvpidlab_01</code> replayed live into Betaflight 2026.6.1 over two-hook <code>pre_commit</code> at 8,000 Hz.</p>
+          <h3>Blind Sealed Live 8 kHz Betaflight SHM Reality Closure (fpvpidlab_04)</h3>
+          <p class="note">Unstrided 1 kHz real pilot flight replayed live at 8,000 Hz into Real Betaflight 2026.6.1 over 128 B SHM: Stock Elodin <code>sim.py</code> (Coral) vs. Dev-calibrated 3-parameter 5-inch plant (Amber) vs. Real Quadcopter (Teal).</p>
           <canvas id="canvas-sitl-overlay" width="620" height="240"></canvas>
         </div>
         <div class="card">
-          <h3>Native Apple Metal Elodin 3D Overlay (Blind Sealed 1,831 deg/s Flight)</h3>
-          <p class="note">Real physical quadcopter (Teal) vs. stock SITL (Coral) vs. self-modified Meta v2 twin (Amber) rendered in <code>elodin editor</code>.</p>
+          <h3>Native Apple Metal Elodin 3D Overlay (Blind Sealed Freestyle Flight)</h3>
+          <p class="note">Real physical quadcopter (Teal) vs. stock SITL (Coral) vs. self-modified Meta v1 twin (Amber, 48 B DTCM) rendered in <code>elodin editor</code>.</p>
           <img src="media/elodin_native_3d_overlay.png" alt="Native Metal Elodin 3D Overlay" />
         </div>
       </div>
 
       <div class="grid-2">
         <div class="card">
-          <h3>All 13 Physical Quadcopter Logs + Swiss UZH-FPV Leica (Zero Teacher-Forcing)</h3>
+          <h3>All 13 Physical Quadcopter Logs + Swiss UZH-FPV Leica (14/14 Gains)</h3>
           <div class="toolbar compact">
             <button class="pill active" data-split="all">All 14</button>
             <button class="pill" data-split="dev">Dev (7 BBL)</button>
@@ -83,7 +85,7 @@
           </div>
         </div>
         <div class="card">
-          <h3>HITL Wire Protocol &amp; Elodin Foundry Verification</h3>
+          <h3>Live 8 kHz Closure Matrix, HITL Wire Protocol &amp; Foundry Audit</h3>
           <div id="hitl-foundry-cards"></div>
         </div>
       </div>
@@ -95,31 +97,31 @@
 
       <div class="grid-2">
         <div class="card">
-          <h3>Live Betaflight 2026.6.1 UDP Race Byte-Diff (Tick 56,002)</h3>
+          <h3>Stock Betaflight 2026.6.1 UDP Race Byte-Diff (Tick 56,002)</h3>
           <p class="note">Caught by Elodin's 256-bit BLAKE3 witness across two live 64,000-tick runs. Root cause: <code>betaflight/src/platform/SIMULATOR/sitl.c:104,516-562</code> (<code>udpThread</code> unlocks <code>mainLoopLock</code> while <code>udpRCThread</code> mutates RC asynchronously).</p>
           <div id="witness-diff-box" class="mono-box"></div>
         </div>
         <div class="card">
-          <h3>Wait-Free 128B SHM 20/20 Bit-Exact Proof &amp; Axis-A Negative Control</h3>
-          <p class="note">Publishing FDM (144 B) + RC (40 B) under one <code>Release</code> fence across disjoint 128-byte cache lines yields 20/20 identical BLAKE3 roots. Any 1e-6 numerical change in <code>fast_marshal.rs</code> is caught at tick 0.</p>
+          <h3>Patched Real Betaflight 128B SHM 20/20 Proof &amp; Axis-A Negative Controls</h3>
+          <p class="note">Single-threaded zero-syscall SHM lockstep + deterministic virtual clock eliminates both the RC thread race and <code>clock_gettime</code> drift across 1,280,000 real Betaflight ticks. Axis-A 0-bit gate catches both 1e-6 baro and 1-ULP ARM64 FMA drift.</p>
           <div id="witness-shm-box" class="mono-box"></div>
         </div>
       </div>
 
       <div class="card figure-card">
-        <h3>Publication Figure: Witness Forensics, Live elodin-db HITL, and 14-Flight Reality Audit</h3>
-        <img src="media/bench_witness_and_reality.png" alt="Witness Forensics and Reality Audit" />
+        <h3>Publication Figure: Live 8 kHz Reality Closure, Witness Forensics &amp; 14-Flight Audit</h3>
+        <img src="media/bench_witness_and_reality.png" alt="Witness Forensics and Reality Closure" />
       </div>
     </section>
 
-    <!-- TAB 4: Dual-Axis RSI & Live WASM Verifier -->
+    <!-- TAB 4: Dual-Axis RSI & 3-Kernel Live WASM Verifier -->
     <section class="panel" id="tab-rsi">
       <div class="kpi-row" id="kpi-rsi"></div>
 
       <div class="grid-2">
         <div class="card">
-          <h3>Live In-Browser Rust-WASM Cross-Silicon Parity Verifier</h3>
-          <p class="note">Executes the compiled 21 KB <code>#![no_std]</code> <code>lockstep_wasm.wasm</code> directly in the browser and compares 64-bit FNV-1a trace digests against native Apple M5 Pro ARM64 and Unicorn STM32H747 Cortex-M7 Thumb-2 execution.</p>
+          <h3>Live In-Browser 3-Kernel Rust-WASM Cross-Silicon Parity Verifier</h3>
+          <p class="note">Executes compiled <code>#![no_std]</code> <code>lockstep_wasm.wasm</code> directly in browser memory and verifies 64-bit FNV-1a trace digests for ALL THREE kernels (<code>twin_evolved</code>, <code>l4v6_001</code>, <code>lockstep_simd</code>) against Apple M5 Pro ARM64 and Unicorn STM32H747 Cortex-M7.</p>
           <div id="wasm-parity-table" class="mono-box pre-table"></div>
           <div class="toolbar compact" style="margin-top:12px;">
             <label for="step-target" class="toolbar-label">Live WASM Roll Step Target (deg/s):</label>
@@ -130,15 +132,15 @@
         </div>
 
         <div class="card">
-          <h3>Dual SGM CTHS Ledger (FWER &le; 0.05) &amp; Z3 4/4 Formal SMT Proofs</h3>
+          <h3>Unified 3-Hypothesis Strict-Ville CTHS Ledger (FWER &le; 0.05)</h3>
           <table class="data-table" id="tbl-cths"></table>
-          <h4 class="subhead">Z3 5.5.0 Formal Theorems &amp; Ring-0 TCB Seal</h4>
+          <h4 class="subhead">Z3 5/5 UNSAT Formal Proofs, Multi-Rate BIBO &amp; otool -tV NEON Forensics</h4>
           <div id="z3-tcb-box" class="mono-box"></div>
         </div>
       </div>
 
       <div class="card figure-card">
-        <h3>Publication Figure: Dual-Axis RSI, Blind Sealed Transfer, and Cross-Silicon Gate</h3>
+        <h3>Publication Figure: Dual-Axis NEON + Strict-Ville RSI &amp; Cross-Silicon Gate</h3>
         <img src="media/bench_dual_rsi_silicon.png" alt="Dual-Axis RSI and Silicon Gate" />
       </div>
     </section>
@@ -146,7 +148,7 @@
 
   <footer class="footer">
     <span>Local-Only Verification Build · Ring-0 TCB SHA-256: <code id="footer-tcb">...</code></span>
-    <span>Zero external CDNs · All metrics loaded from verified evidence JSONs + live 21 KB wasm32 binary</span>
+    <span>Zero external CDNs · All metrics loaded from verified evidence JSONs + live 3-kernel wasm32 binary</span>
   </footer>
 
   <script src="app.js"></script>

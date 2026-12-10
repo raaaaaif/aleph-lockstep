@@ -15,7 +15,7 @@ use lockstep_core::aleph_l4v6::types::{GuardSample, KernelConfig, MekfSample};
 use lockstep_core::fast_marshal::{
     FDM_SIZE, RC_SIZE, SERVO_SIZE, pack_fdm_fast, pack_rc_fast, unpack_servo_fast,
 };
-use lockstep_core::shm_proto::{SHM_MAGIC, ShmLockstepSlot};
+use lockstep_core::shm_proto::{Packed64Slot, SHM_MAGIC, ShmLockstepSlot};
 
 unsafe extern "C" {
     fn elodin_model_kernel_step(inputs: *const *const u8, outputs: *mut *mut u8);
@@ -86,14 +86,10 @@ fn write_f64_slice<const N: usize>(buf: &mut [u8], offset: usize, vals: [f64; N]
 
 #[inline(always)]
 fn scripted_rc(sim_t: f64) -> [u16; 6] {
-    if sim_t < 0.5 {
+    if sim_t < 5.0 {
         [1500, 1500, 1000, 1500, 1000, 1800]
-    } else if sim_t < 1.5 {
-        [1500, 1500, 1000, 1500, 1800, 1800]
-    } else if sim_t < 5.0 {
-        [1500, 1500, 1600, 1500, 1800, 1800]
     } else if sim_t < 7.0 {
-        [1500, 1500, 1500, 1500, 1800, 1800]
+        [1500, 1500, 1000, 1500, 1800, 1800]
     } else {
         [1500, 1500, 1400, 1500, 1800, 1800]
     }
@@ -124,6 +120,7 @@ fn main() {
     let shm_path = PathBuf::from(&args[2]);
     let total_ticks: usize = args[3].parse().expect("ticks");
     let enable_guard = args.iter().any(|a| a == "--guard");
+    let packed64 = args.iter().any(|a| a == "--packed64");
     let contend_threads: usize = args
         .windows(2)
         .find(|w| w[0] == "--contend")
@@ -161,7 +158,11 @@ fn main() {
         .truncate(false)
         .open(&shm_path)
         .expect("open shm");
-    let slot_bytes = core::mem::size_of::<ShmLockstepSlot>();
+    let slot_bytes = if packed64 {
+        core::mem::size_of::<Packed64Slot>()
+    } else {
+        core::mem::size_of::<ShmLockstepSlot>()
+    };
     file.set_len(slot_bytes as u64).expect("set_len");
     let ptr = unsafe {
         libc::mmap(
@@ -174,11 +175,19 @@ fn main() {
         )
     };
     assert_ne!(ptr, libc::MAP_FAILED);
-    let slot = unsafe { &mut *(ptr as *mut ShmLockstepSlot) };
-    slot.req_hdr.magic.store(SHM_MAGIC, Ordering::Relaxed);
-    slot.req_hdr.req_seq.store(0, Ordering::Relaxed);
-    slot.req_hdr.shutdown.store(0, Ordering::Relaxed);
-    slot.resp.resp_seq.store(0, Ordering::Release);
+    if packed64 {
+        let s = unsafe { &mut *(ptr as *mut Packed64Slot) };
+        s.magic.store(SHM_MAGIC, Ordering::Relaxed);
+        s.req_seq.store(0, Ordering::Relaxed);
+        s.shutdown.store(0, Ordering::Relaxed);
+        s.resp_seq.store(0, Ordering::Release);
+    } else {
+        let s = unsafe { &mut *(ptr as *mut ShmLockstepSlot) };
+        s.req_hdr.magic.store(SHM_MAGIC, Ordering::Relaxed);
+        s.req_hdr.req_seq.store(0, Ordering::Relaxed);
+        s.req_hdr.shutdown.store(0, Ordering::Relaxed);
+        s.resp.resp_seq.store(0, Ordering::Release);
+    }
 
     let mut state_a = [0u8; STATE_BYTES];
     let mut state_b = [0u8; STATE_BYTES];
@@ -240,26 +249,38 @@ fn main() {
         let world_accel = read_f64_slice::<6>(dst, COMP_OFFSETS[8]);
         let sim_t = read_f64_slice::<1>(dst, COMP_OFFSETS[9])[0];
 
-        let q = [world_pos[0], world_pos[1], world_pos[2], world_pos[3]];
-        let accel = [world_accel[3], world_accel[4], world_accel[5]];
+        let accel = [world_accel[3], world_accel[4], world_accel[5] + 9.80665];
         let gyro = [world_vel[0], world_vel[1], world_vel[2]];
-        let _ = q;
         let rc = scripted_rc(sim_t);
         pack_fdm_fast(sim_t, accel, gyro, world_pos, world_vel, &mut fdm_buf);
         pack_rc_fast(sim_t, rc, &mut rc_buf);
         let t2 = hw_ticks();
 
-        // 3. Wait-free 128B SHM round-trip to separate OS FC worker
-        slot.payload.fdm.copy_from_slice(&fdm_buf);
-        slot.payload.rc.copy_from_slice(&rc_buf);
+        // 3. Wait-free SHM round-trip (128B disjoint or 64B false-sharing packed ablation)
         seq += 1;
-        slot.req_hdr.sim_tick.store(tick as u64, Ordering::Relaxed);
-        slot.req_hdr.req_seq.store(seq, Ordering::Release);
-        while slot.resp.resp_seq.load(Ordering::Acquire) != seq {
-            core::hint::spin_loop();
-        }
-        servo_buf.copy_from_slice(&slot.resp.servo);
-        let fc_ticks = slot.resp.fc_compute_cntvct.load(Ordering::Relaxed);
+        let fc_ticks = if packed64 {
+            let s = unsafe { &mut *(ptr as *mut Packed64Slot) };
+            s.fdm.copy_from_slice(&fdm_buf);
+            s.rc.copy_from_slice(&rc_buf);
+            s.sim_tick.store(tick as u64, Ordering::Relaxed);
+            s.req_seq.store(seq, Ordering::Release);
+            while s.resp_seq.load(Ordering::Acquire) != seq {
+                core::hint::spin_loop();
+            }
+            servo_buf.copy_from_slice(&s.servo);
+            s.fc_compute_cntvct.load(Ordering::Relaxed)
+        } else {
+            let s = unsafe { &mut *(ptr as *mut ShmLockstepSlot) };
+            s.payload.fdm.copy_from_slice(&fdm_buf);
+            s.payload.rc.copy_from_slice(&rc_buf);
+            s.req_hdr.sim_tick.store(tick as u64, Ordering::Relaxed);
+            s.req_hdr.req_seq.store(seq, Ordering::Release);
+            while s.resp.resp_seq.load(Ordering::Acquire) != seq {
+                core::hint::spin_loop();
+            }
+            servo_buf.copy_from_slice(&s.resp.servo);
+            s.resp.fc_compute_cntvct.load(Ordering::Relaxed)
+        };
         let t3 = hw_ticks();
 
         // 4. Inline `#![no_std]` `l4v6_001` guard + MEKF
@@ -326,7 +347,13 @@ fn main() {
     for h in agg_handles {
         let _ = h.join();
     }
-    slot.req_hdr.shutdown.store(1, Ordering::Release);
+    if packed64 {
+        let s = unsafe { &mut *(ptr as *mut Packed64Slot) };
+        s.shutdown.store(1, Ordering::Release);
+    } else {
+        let s = unsafe { &mut *(ptr as *mut ShmLockstepSlot) };
+        s.req_hdr.shutdown.store(1, Ordering::Release);
+    }
     unsafe {
         libc::munmap(ptr, slot_bytes);
     }
