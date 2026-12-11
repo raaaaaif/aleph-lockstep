@@ -1,6 +1,6 @@
 # Aleph-Lockstep
 
-[Live 3-Kernel WASM Observatory](https://raaaaaif.github.io/aleph-lockstep/) | [Upstream `pre_commit` PR Branch](https://github.com/raaaaaif/elodin/tree/feat/betaflight-sitl-pre-commit) | [Design Notes](DESIGN.md) | [PR Summary](PR_DESCRIPTION.md)
+[Live 3-Kernel WASM Observatory](https://raaaaaif.github.io/aleph-lockstep/) | [Upstream `pre_commit` PR #1064](https://github.com/elodin-sys/elodin/pull/1064) | [Design Notes](DESIGN.md) | [PR Summary](PR_DESCRIPTION.md)
 
 Closing an 8,000 Hz software-in-the-loop (SITL) drone loop leaves `125 µs` per tick for rigid-body physics, sensor modeling, real flight-controller firmware, and telemetry persistence. Standard Python callbacks and loopback UDP sockets break that deadline under memory contention, introduce thread-scheduling nondeterminism into flight firmware, and leave a large gap between simulated dynamics and physical quadcopters.
 

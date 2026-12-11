@@ -1,6 +1,6 @@
 {
   "project": "aleph-lockstep",
-  "generated_utc": "2026-12-11T19:01:35Z",
+  "generated_utc": "2026-12-11T19:09:04Z",
   "release_visibility": "local_only_unpushed",
   "ring0_tcb_sha256": "6227fd7dec8669c2fb6f686ff9b455515af093a8b6d792a25446ee0d1090153e",
   "cross_silicon_digests": {
@@ -13,8 +13,8 @@
   "gates_total": 9,
   "artifacts": {
     "README.md": {
-      "bytes": 24298,
-      "sha256": "8809ed0c95bbfe27a3d7414ae8bd7210bb9e3f1f3cfd2b8b662e21c497dcec49"
+      "bytes": 24272,
+      "sha256": "f6b4a5513bbe9e289d942fc8980827234fdbcbe8af90996c9232e06efce138d3"
     },
     "DESIGN.md": {
       "bytes": 12513,
