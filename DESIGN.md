@@ -4,7 +4,7 @@ This document records the first-principles systems architecture, microarchitectu
 
 ## 1. Problem Decomposition
 
-Daniel Driscoll posed two orthogonal engineering questions:
+This architecture targets two coupled engineering problems in 8 kHz cyber-physical flight simulation:
 
 1. Execution hot path: why does `examples/betaflight-sitl` suffer backpressure at 8 kHz under `post_step`, and what changes when migrating to `pre_commit` with native callbacks?
 2. Physical fidelity: once the simulation runs cleanly at 8 kHz, how does real quadcopter flight hardware diverge from Betaflight SITL, and can both live Elodin physics calibration and Ring-0 verified recursive self-improvement close that gap without overfitting or violating embedded silicon constraints?
@@ -57,7 +57,7 @@ Replaying unstrided 1,000 Hz real airborne windows through live 8,000 Hz Elodin 
 Two hardware-in-the-loop transport layers are verified directly:
 
 1. Betaflight MSP v1/v2 serial wire protocol (`crates/msp-hitl`): full framing with MSP v1 XOR checksum and MSP v2 CRC8-DVB-S2 (`0xD5`) over raw POSIX `openpty` (`cfmakeraw`) across `1,000` 4-frame control cycles (`4,001` frames, `0` CRC errors, `p95=64.21 µs`).
-2. Stock `elodin-db v0.22.0` Impeller2 TCP client (`crates/msp-hitl`, `reality/verify_hitl_protocols.py`): evaluates Daniel Driscoll's Dec 8, 2026 commit `8acd386` (`RealTimeStage::next` -> `next_latest`). Server-side coalescing fixes missed wakeups when a client is awake, but during a 500 ms companion-computer stall, kernel `SO_RCVBUF` still buffers stale frames; draining the socket to the newest frame cuts peak post-stall AoI `480.9x` (`503.953 ms` to `1.048 ms`).
+2. Stock `elodin-db v0.22.0` Impeller2 TCP client (`crates/msp-hitl`, `reality/verify_hitl_protocols.py`): evaluates upstream `elodin-db` commit `8acd386` (`RealTimeStage::next` -> `next_latest`). Server-side coalescing fixes missed wakeups when a client is awake, but during a 500 ms companion-computer stall, kernel `SO_RCVBUF` still buffers stale frames; draining the socket to the newest frame cuts peak post-stall AoI `480.9x` (`503.953 ms` to `1.048 ms`).
 
 ## 5. Immutable Ring-0 TCB and Zero-Spoiler Dual-Axis Strict-Ville RSI
 
