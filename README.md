@@ -1,5 +1,7 @@
 # Aleph-Lockstep
 
+[Live 3-Kernel WASM Observatory](https://raaaaaif.github.io/aleph-lockstep/) | [Upstream `pre_commit` PR Branch](https://github.com/raaaaaif/elodin/tree/feat/betaflight-sitl-pre-commit) | [Design Notes](DESIGN.md) | [PR Summary](PR_DESCRIPTION.md)
+
 Closing an 8,000 Hz software-in-the-loop (SITL) drone loop leaves `125 µs` per tick for rigid-body physics, sensor modeling, real flight-controller firmware, and telemetry persistence. Standard Python callbacks and loopback UDP sockets break that deadline under memory contention, introduce thread-scheduling nondeterminism into flight firmware, and leave a large gap between simulated dynamics and physical quadcopters.
 
 Aleph-Lockstep solves all three problems end to end in one verified stack. It migrates Elodin's `examples/betaflight-sitl` 8 kHz lockstep bridge from Python `post_step` to native `pre_commit`, replaces kernel loopback UDP with a wait-free 128 B shared-memory patch in real Betaflight `2026.6.1` C firmware, closes the live 8 kHz gap against real quadcopter blackbox flights, and pushes the systems architecture, microarchitectural verification, and recursive self-improvement (RSI) built across my earlier repositories (`Elodin Foundry`, `MARGIN`, `Aleph Margin`, and `Aleph Gödel`) to hardware and statistical limits.
